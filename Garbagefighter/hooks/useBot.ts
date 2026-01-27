@@ -10,6 +10,7 @@ interface UseBotProps {
   onParryStart: () => void;
   onParryEnd: () => void;
   gameOver: boolean;
+  disabled?: boolean;
 }
 
 export const useBot = ({
@@ -20,6 +21,7 @@ export const useBot = ({
   onParryStart,
   onParryEnd,
   gameOver,
+  disabled = false,
 }: UseBotProps) => {
   const lastActionTime = useRef(0);
   const nextParryTime = useRef(Date.now() + Math.random() * 3000 + 2000);
@@ -34,7 +36,7 @@ export const useBot = ({
   });
 
   useEffect(() => {
-    if (gameOver) return;
+    if (gameOver || disabled) return;
 
     const interval = setInterval(() => {
       const now = Date.now();

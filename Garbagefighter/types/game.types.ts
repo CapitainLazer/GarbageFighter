@@ -1,5 +1,6 @@
 export interface PlayerState {
   x: number;
+  y?: number;
   hits: number;
   isAttacking: boolean;
   isParrying: boolean;

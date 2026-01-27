@@ -1,5 +1,15 @@
 import React from 'react';
-import { View, Pressable, Text, StyleSheet } from 'react-native';
+import { View, Pressable, Text, StyleSheet, Dimensions } from 'react-native';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const IS_PHONE = SCREEN_WIDTH < 768;
+
+// Dimensions responsives
+const DPAD_SIZE = IS_PHONE ? 55 : 70;
+const DPAD_GAP = IS_PHONE ? 8 : 12;
+const ACTION_SIZE = IS_PHONE ? 70 : 90;
+const ACTION_GAP = IS_PHONE ? 10 : 12;
+const PARRY_WIDTH = IS_PHONE ? 150 : 190;
 
 interface ControlsProps {
   onMoveLeft: () => void;
@@ -102,30 +112,30 @@ export default function Controls({
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
-    bottom: 30,
+    bottom: 20,
     left: 0,
     right: 0,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingHorizontal: 30,
+    paddingHorizontal: IS_PHONE ? 20 : 30,
   },
 
   // D-Pad simple (LEFT/RIGHT uniquement)
   dpadContainer: {
-    width: 140,
-    height: 70,
+    width: DPAD_SIZE * 2 + DPAD_GAP + 10,
+    height: DPAD_SIZE + 10,
     flexDirection: 'row',
-    gap: 8,
+    gap: DPAD_GAP,
   },
   dpadButton: {
-    width: 65,
-    height: 65,
+    width: DPAD_SIZE,
+    height: DPAD_SIZE,
     backgroundColor: '#2C3E50',
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 4,
     borderColor: '#1A252F',
-    borderRadius: 12,
+    borderRadius: DPAD_SIZE / 2,
   },
   dpadLeft: {
     /* LEFT positionné à gauche */
@@ -134,30 +144,30 @@ const styles = StyleSheet.create({
     /* RIGHT positionné à droite */
   },
   dpadText: {
-    fontSize: 32,
+    fontSize: DPAD_SIZE * 0.5,
     color: '#FFF',
     fontWeight: 'bold',
   },
 
   // Actions
   actionContainer: {
-    gap: 12,
+    gap: ACTION_GAP,
   },
   actionRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: ACTION_GAP,
   },
   actionButton: {
-    width: 85,
-    height: 85,
-    borderRadius: 15,
+    width: ACTION_SIZE,
+    height: ACTION_SIZE,
+    borderRadius: ACTION_SIZE / 2,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 4,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
-    shadowRadius: 5,
+    shadowRadius: 6,
     elevation: 8,
   },
   lightButton: {
@@ -171,7 +181,8 @@ const styles = StyleSheet.create({
   parryButton: {
     backgroundColor: '#F39C12',
     borderColor: '#E67E22',
-    width: 182,
+    width: PARRY_WIDTH,
+    borderRadius: ACTION_SIZE / 2,
   },
   parryActive: {
     backgroundColor: '#F1C40F',
@@ -179,22 +190,23 @@ const styles = StyleSheet.create({
     opacity: 0.9,
   },
   actionEmoji: {
-    fontSize: 32,
+    fontSize: ACTION_SIZE * 0.4,
   },
   actionLabel: {
-    fontSize: 11,
+    fontSize: IS_PHONE ? 9 : 12,
     fontWeight: 'bold',
     color: '#FFF',
-    marginTop: 4,
+    marginTop: 2,
     textShadowColor: '#000',
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 2,
   },
   pressed: {
     opacity: 0.7,
-    transform: [{ scale: 0.95 }],
+    transform: [{ scale: 0.92 }],
   },
   disabled: {
     opacity: 0.4,
   },
 });
+
