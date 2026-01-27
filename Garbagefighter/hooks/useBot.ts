@@ -21,13 +21,24 @@ export const useBot = ({
 }: UseBotProps) => {
   const lastActionTime = useRef(0);
   const nextParryTime = useRef(Date.now() + Math.random() * 3000 + 2000);
+  
+  // Utilise des refs pour éviter les re-renders
+  const botStateRef = useRef(botState);
+  const playerStateRef = useRef(playerState);
+  
+  useEffect(() => {
+    botStateRef.current = botState;
+    playerStateRef.current = playerState;
+  });
 
   useEffect(() => {
     if (gameOver) return;
 
     const interval = setInterval(() => {
       const now = Date.now();
-      const distance = calculateDistance(botState, playerState);
+      const currentBotState = botStateRef.current;
+      const currentPlayerState = playerStateRef.current;
+      const distance = calculateDistance(currentBotState, currentPlayerState);
       
       // Parade aléatoire
       if (now > nextParryTime.current && Math.random() < 0.3) {
@@ -37,8 +48,8 @@ export const useBot = ({
       }
 
       // Mouvement : se rapprocher du joueur
-      if (distance > 90 && !botState.isAttacking) {
-        if (botState.x < playerState.x) {
+      if (distance > 90 && !currentBotState.isAttacking) {
+        if (currentBotState.x < currentPlayerState.x) {
           onMove('right');
         } else {
           onMove('left');
@@ -46,7 +57,7 @@ export const useBot = ({
       }
 
       // Attaque si à portée
-      if (distance < 100 && canAttack(botState) && now - lastActionTime.current > 1200) {
+      if (distance < 100 && canAttack(currentBotState) && now - lastActionTime.current > 1200) {
         const attackType = Math.random() < 0.7 ? 'light' : 'heavy';
         onAttack(attackType);
         lastActionTime.current = now;
@@ -54,5 +65,5 @@ export const useBot = ({
     }, 100);
 
     return () => clearInterval(interval);
-  }, [botState, playerState, gameOver]);
+  }, [gameOver, onMove, onAttack, onParry]); // Dépendances minimales
 };
