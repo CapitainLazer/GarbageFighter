@@ -6,7 +6,8 @@ interface ControlsProps {
   onMoveRight: () => void;
   onLightAttack: () => void;
   onHeavyAttack: () => void;
-  onParry: () => void;
+  onParryStart: () => void;
+  onParryEnd: () => void;
   disabled?: boolean;
 }
 
@@ -15,39 +16,42 @@ export default function Controls({
   onMoveRight,
   onLightAttack,
   onHeavyAttack,
-  onParry,
+  onParryStart,
+  onParryEnd,
   disabled = false,
 }: ControlsProps) {
   return (
     <View style={styles.container}>
-      {/* Contrôles de mouvement (gauche) */}
-      <View style={styles.moveControls}>
+      {/* D-Pad Gauche (LEFT/RIGHT uniquement) */}
+      <View style={styles.dpadContainer}>
         <Pressable
           style={({ pressed }) => [
-            styles.moveButton,
+            styles.dpadButton,
+            styles.dpadLeft,
             pressed && styles.pressed,
             disabled && styles.disabled,
           ]}
           onPress={onMoveLeft}
           disabled={disabled}
         >
-          <Text style={styles.moveButtonText}>←</Text>
+          <Text style={styles.dpadText}>◀</Text>
         </Pressable>
         <Pressable
           style={({ pressed }) => [
-            styles.moveButton,
+            styles.dpadButton,
+            styles.dpadRight,
             pressed && styles.pressed,
             disabled && styles.disabled,
           ]}
           onPress={onMoveRight}
           disabled={disabled}
         >
-          <Text style={styles.moveButtonText}>→</Text>
+          <Text style={styles.dpadText}>▶</Text>
         </Pressable>
       </View>
 
-      {/* Contrôles d'action (droite) */}
-      <View style={styles.actionControls}>
+      {/* Boutons Action Droite */}
+      <View style={styles.actionContainer}>
         <View style={styles.actionRow}>
           <Pressable
             style={({ pressed }) => [
@@ -59,8 +63,8 @@ export default function Controls({
             onPress={onLightAttack}
             disabled={disabled}
           >
-            <Text style={styles.actionButtonText}>👊</Text>
-            <Text style={styles.actionLabel}>Light</Text>
+            <Text style={styles.actionEmoji}>👊</Text>
+            <Text style={styles.actionLabel}>LIGHT</Text>
           </Pressable>
           <Pressable
             style={({ pressed }) => [
@@ -72,22 +76,23 @@ export default function Controls({
             onPress={onHeavyAttack}
             disabled={disabled}
           >
-            <Text style={styles.actionButtonText}>💪</Text>
-            <Text style={styles.actionLabel}>Heavy</Text>
+            <Text style={styles.actionEmoji}>💪</Text>
+            <Text style={styles.actionLabel}>HEAVY</Text>
           </Pressable>
         </View>
         <Pressable
           style={({ pressed }) => [
             styles.actionButton,
             styles.parryButton,
-            pressed && styles.pressed,
+            (pressed) && styles.parryActive,
             disabled && styles.disabled,
           ]}
-          onPress={onParry}
+          onPressIn={onParryStart}
+          onPressOut={onParryEnd}
           disabled={disabled}
         >
-          <Text style={styles.actionButtonText}>🛡️</Text>
-          <Text style={styles.actionLabel}>Parry</Text>
+          <Text style={styles.actionEmoji}>🛡️</Text>
+          <Text style={styles.actionLabel}>PARRY (HOLD)</Text>
         </Pressable>
       </View>
     </View>
@@ -97,71 +102,99 @@ export default function Controls({
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
-    bottom: 20,
+    bottom: 30,
     left: 0,
     right: 0,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
+    paddingHorizontal: 30,
   },
-  moveControls: {
-    flexDirection: 'row',
-    gap: 15,
-  },
-  moveButton: {
-    width: 70,
+
+  // D-Pad simple (LEFT/RIGHT uniquement)
+  dpadContainer: {
+    width: 140,
     height: 70,
+    flexDirection: 'row',
+    gap: 8,
+  },
+  dpadButton: {
+    width: 65,
+    height: 65,
     backgroundColor: '#2C3E50',
-    borderRadius: 35,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 3,
-    borderColor: '#34495E',
+    borderWidth: 4,
+    borderColor: '#1A252F',
+    borderRadius: 12,
   },
-  moveButtonText: {
+  dpadLeft: {
+    /* LEFT positionné à gauche */
+  },
+  dpadRight: {
+    /* RIGHT positionné à droite */
+  },
+  dpadText: {
     fontSize: 32,
-    color: '#ECF0F1',
+    color: '#FFF',
+    fontWeight: 'bold',
   },
-  actionControls: {
-    gap: 10,
+
+  // Actions
+  actionContainer: {
+    gap: 12,
   },
   actionRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 12,
   },
   actionButton: {
-    width: 70,
-    height: 70,
-    borderRadius: 10,
+    width: 85,
+    height: 85,
+    borderRadius: 15,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 3,
-    borderColor: '#000',
+    borderWidth: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    elevation: 8,
   },
   lightButton: {
     backgroundColor: '#3498DB',
+    borderColor: '#2980B9',
   },
   heavyButton: {
     backgroundColor: '#E74C3C',
+    borderColor: '#C0392B',
   },
   parryButton: {
     backgroundColor: '#F39C12',
-    width: 150,
+    borderColor: '#E67E22',
+    width: 182,
   },
-  actionButtonText: {
-    fontSize: 28,
+  parryActive: {
+    backgroundColor: '#F1C40F',
+    borderColor: '#F39C12',
+    opacity: 0.9,
+  },
+  actionEmoji: {
+    fontSize: 32,
   },
   actionLabel: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: 'bold',
     color: '#FFF',
-    marginTop: 2,
+    marginTop: 4,
+    textShadowColor: '#000',
+    textShadowOffset: { width: 1, height: 1 },
+    textShadowRadius: 2,
   },
   pressed: {
-    opacity: 0.6,
+    opacity: 0.7,
     transform: [{ scale: 0.95 }],
   },
   disabled: {
-    opacity: 0.3,
+    opacity: 0.4,
   },
 });

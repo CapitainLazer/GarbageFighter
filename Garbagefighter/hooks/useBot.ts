@@ -7,7 +7,8 @@ interface UseBotProps {
   playerState: PlayerState;
   onMove: (direction: 'left' | 'right') => void;
   onAttack: (type: 'light' | 'heavy') => void;
-  onParry: () => void;
+  onParryStart: () => void;
+  onParryEnd: () => void;
   gameOver: boolean;
 }
 
@@ -16,7 +17,8 @@ export const useBot = ({
   playerState,
   onMove,
   onAttack,
-  onParry,
+  onParryStart,
+  onParryEnd,
   gameOver,
 }: UseBotProps) => {
   const lastActionTime = useRef(0);
@@ -42,8 +44,14 @@ export const useBot = ({
       
       // Parade aléatoire
       if (now > nextParryTime.current && Math.random() < 0.3) {
-        onParry();
+        onParryStart();
         nextParryTime.current = now + Math.random() * 4000 + 3000;
+        
+        // Arrêter la parade après 1 seconde
+        setTimeout(() => {
+          onParryEnd();
+        }, 1000);
+        
         return;
       }
 
@@ -65,5 +73,5 @@ export const useBot = ({
     }, 100);
 
     return () => clearInterval(interval);
-  }, [gameOver, onMove, onAttack, onParry]); // Dépendances minimales
+  }, [gameOver, onMove, onAttack, onParryStart, onParryEnd]); // Dépendances minimales
 };

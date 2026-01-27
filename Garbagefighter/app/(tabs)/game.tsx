@@ -5,8 +5,9 @@ import {
   StyleSheet,
   Dimensions,
   Pressable,
-  ImageBackground,
+  Animated,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import Player from '../../components/Player';
 import Controls from '../../components/Controls';
 import { useBot } from '../../hooks/useBot';
@@ -14,8 +15,8 @@ import { GameState, PlayerState, AttackType } from '../../types/game.types';
 import { isInRange, ATTACK_CONFIGS, canAttack } from '../../utils/collision';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
-const MOVE_SPEED = 15;
-const PLAYER_WIDTH = 100;
+const MOVE_SPEED = 20;
+const PLAYER_WIDTH = 120;
 
 const initialPlayerState: PlayerState = {
   x: 50,
@@ -29,17 +30,17 @@ const initialPlayerState: PlayerState = {
 
 export default function GameScreen() {
   const [gameState, setGameState] = useState<GameState>({
-    player1: { ...initialPlayerState, x: 50 },
-    player2: { ...initialPlayerState, x: SCREEN_WIDTH - 150, facingRight: false },
+    player1: { ...initialPlayerState, x: 80 },
+    player2: { ...initialPlayerState, x: SCREEN_WIDTH - 200, facingRight: false },
     gameOver: false,
     winner: null,
   });
 
   // Mouvement Joueur 1
   const movePlayer1 = useCallback((direction: 'left' | 'right') => {
-    if (gameState.gameOver || gameState.player1.isStunned) return;
-
     setGameState((prev) => {
+      if (prev.gameOver || prev.player1.isStunned) return prev;
+
       const newX =
         direction === 'left'
           ? Math.max(0, prev.player1.x - MOVE_SPEED)
@@ -54,13 +55,13 @@ export default function GameScreen() {
         },
       };
     });
-  }, [gameState.gameOver, gameState.player1.isStunned]);
+  }, []);
 
-  // Mouvement Bot (Joueur 2)
+  // Mouvement Bot
   const movePlayer2 = useCallback((direction: 'left' | 'right') => {
-    if (gameState.gameOver) return;
-
     setGameState((prev) => {
+      if (prev.gameOver) return prev;
+
       const newX =
         direction === 'left'
           ? Math.max(0, prev.player2.x - MOVE_SPEED)
@@ -75,97 +76,105 @@ export default function GameScreen() {
         },
       };
     });
-  }, [gameState.gameOver]);
+  }, []);
 
-  // Attaque générique
-  const handleAttack = useCallback(
-    (attacker: 'player1' | 'player2', attackType: AttackType) => {
-      if (gameState.gameOver) return;
+  // Attaque
+  const handleAttack = useCallback((attacker: 'player1' | 'player2', attackType: AttackType) => {
+    setGameState((prev) => {
+      if (prev.gameOver) return prev;
 
-      const attackerState = gameState[attacker];
+      const attackerState = prev[attacker];
       const defender = attacker === 'player1' ? 'player2' : 'player1';
-      const defenderState = gameState[defender];
+      const defenderState = prev[defender];
 
-      if (!canAttack(attackerState)) return;
+      if (!canAttack(attackerState)) return prev;
 
-      setGameState((prev) => ({
+      const newState = {
         ...prev,
         [attacker]: { ...prev[attacker], isAttacking: true, cooldown: true },
-      }));
+      };
 
-      // Vérifier si touche
       setTimeout(() => {
-        if (isInRange(attackerState, defenderState, attackType)) {
-          // Si defender parade, stun l'attaquant
-          if (defenderState.isParrying) {
-            setGameState((prev) => ({
-              ...prev,
-              [attacker]: { ...prev[attacker], isStunned: true },
-            }));
+        setGameState((current) => {
+          const currentDefender = current[defender];
 
-            setTimeout(() => {
-              setGameState((prev) => ({
-                ...prev,
-                [attacker]: { ...prev[attacker], isStunned: false },
-              }));
-            }, 400);
-          } else {
-            // Infliger dégâts
-            const damage = ATTACK_CONFIGS[attackType].damage;
-            setGameState((prev) => {
-              const newHits = Math.max(0, prev[defender].hits - damage);
+          if (isInRange(attackerState, defenderState, attackType)) {
+            if (currentDefender.isParrying) {
+              // Parry: 50% damage reduction
+              const damage = Math.floor(ATTACK_CONFIGS[attackType].damage / 2);
+              const newHits = Math.max(0, currentDefender.hits - damage);
               const isGameOver = newHits === 0;
 
               return {
-                ...prev,
-                [defender]: { ...prev[defender], hits: newHits },
+                ...current,
+                [defender]: { ...current[defender], hits: newHits },
                 gameOver: isGameOver,
                 winner: isGameOver ? (attacker === 'player1' ? 1 : 2) : null,
               };
-            });
-          }
-        }
+            } else {
+              const damage = ATTACK_CONFIGS[attackType].damage;
+              const newHits = Math.max(0, currentDefender.hits - damage);
+              const isGameOver = newHits === 0;
 
-        setGameState((prev) => ({
-          ...prev,
-          [attacker]: { ...prev[attacker], isAttacking: false },
+              return {
+                ...current,
+                [defender]: { ...current[defender], hits: newHits },
+                gameOver: isGameOver,
+                winner: isGameOver ? (attacker === 'player1' ? 1 : 2) : null,
+              };
+            }
+          }
+
+          return current;
+        });
+
+        setGameState((s) => ({
+          ...s,
+          [attacker]: { ...s[attacker], isAttacking: false },
         }));
       }, 150);
 
-      // Cooldown
       setTimeout(() => {
-        setGameState((prev) => ({
-          ...prev,
-          [attacker]: { ...prev[attacker], cooldown: false },
+        setGameState((s) => ({
+          ...s,
+          [attacker]: { ...s[attacker], cooldown: false },
         }));
       }, ATTACK_CONFIGS[attackType].cooldown);
-    },
-    [gameState]
-  );
 
-  // Parade
-  const handleParry = useCallback((player: 'player1' | 'player2') => {
-    if (gameState.gameOver || gameState[player].cooldown) return;
+      return newState;
+    });
+  }, []);
 
-    setGameState((prev) => ({
-      ...prev,
-      [player]: { ...prev[player], isParrying: true, cooldown: true },
-    }));
+  // Parade - hold to parry (50% damage reduction)
+  const handleParryStart = useCallback((player: 'player1' | 'player2') => {
+    setGameState((prev) => {
+      if (prev.gameOver || prev[player].cooldown) return prev;
 
-    setTimeout(() => {
-      setGameState((prev) => ({
+      return {
+        ...prev,
+        [player]: { ...prev[player], isParrying: true, cooldown: true },
+      };
+    });
+  }, []);
+
+  const handleParryEnd = useCallback((player: 'player1' | 'player2') => {
+    setGameState((prev) => {
+      if (prev.gameOver || !prev[player].isParrying) return prev;
+
+      return {
         ...prev,
         [player]: { ...prev[player], isParrying: false },
+      };
+    });
+
+    // Reset cooldown after parry ends
+    setTimeout(() => {
+      setGameState((s) => ({
+        ...s,
+        [player]: { ...s[player], cooldown: false },
       }));
     }, 500);
-
-    setTimeout(() => {
-      setGameState((prev) => ({
-        ...prev,
-        [player]: { ...prev[player], cooldown: false },
-      }));
-    }, 800);
-  }, [gameState]);
+  }, []);
 
   // Bot AI
   useBot({
@@ -173,15 +182,16 @@ export default function GameScreen() {
     playerState: gameState.player1,
     onMove: movePlayer2,
     onAttack: (type) => handleAttack('player2', type),
-    onParry: () => handleParry('player2'),
+    onParryStart: () => handleParryStart('player2'),
+    onParryEnd: () => handleParryEnd('player2'),
     gameOver: gameState.gameOver,
   });
 
   // Reset
   const resetGame = () => {
     setGameState({
-      player1: { ...initialPlayerState, x: 50 },
-      player2: { ...initialPlayerState, x: SCREEN_WIDTH - 150, facingRight: false },
+      player1: { ...initialPlayerState, x: 80 },
+      player2: { ...initialPlayerState, x: SCREEN_WIDTH - 200, facingRight: false },
       gameOver: false,
       winner: null,
     });
@@ -189,49 +199,73 @@ export default function GameScreen() {
 
   return (
     <View style={styles.container}>
-      <ImageBackground
-        source={require('../../assets/images/react-logo.png')}
+      {/* Background dégradé */}
+      <LinearGradient
+        colors={['#87CEEB', '#E0F6FF', '#8B7355']}
         style={styles.background}
-        imageStyle={{ opacity: 0.1 }}
-      >
-        {/* Header */}
-        <View style={styles.header}>
-          <Text style={styles.title}>🗑️ GARBAGE FIGHTER 🗑️</Text>
-        </View>
+        locations={[0, 0.6, 1]}
+      />
 
-        {/* Players */}
-        <Player player={gameState.player1} playerNumber={1} />
-        <Player player={gameState.player2} playerNumber={2} isBot />
+      {/* Sol */}
+      <View style={styles.ground}>
+        <View style={styles.groundLine} />
+      </View>
 
-        {/* Game Over */}
-        {gameState.gameOver && (
-          <View style={styles.gameOverContainer}>
-            <View style={styles.gameOverPanel}>
-              <Text style={styles.gameOverTitle}>
-                {gameState.winner === 1 ? '🎉 VICTOIRE! 🎉' : '💀 DÉFAITE 💀'}
-              </Text>
-              <Text style={styles.gameOverText}>
-                {gameState.winner === 1
-                  ? 'Tu as écrasé le bot!'
-                  : 'Le bot t\'a détruit!'}
-              </Text>
-              <Pressable style={styles.restartButton} onPress={resetGame}>
-                <Text style={styles.restartButtonText}>🔄 REJOUER</Text>
-              </Pressable>
+      {/* Header */}
+      <View style={styles.header}>
+        <Text style={styles.title}>🗑️ GARBAGE FIGHTER 🗑️</Text>
+        <Text style={styles.subtitle}>FIGHT FOR GLORY!</Text>
+      </View>
+
+      {/* Players */}
+      <Player player={gameState.player1} playerNumber={1} />
+      <Player player={gameState.player2} playerNumber={2} isBot />
+
+      {/* Game Over Modal */}
+      {gameState.gameOver && (
+        <View style={styles.gameOverContainer}>
+          <View style={styles.gameOverPanel}>
+            <Text style={styles.gameOverTitle}>
+              {gameState.winner === 1 ? '🎉 VICTORY! 🎉' : '💀 DEFEAT 💀'}
+            </Text>
+            <Text style={styles.gameOverText}>
+              {gameState.winner === 1
+                ? "You've crushed the bot!"
+                : 'The bot destroyed you!'}
+            </Text>
+            <View style={styles.statsContainer}>
+              <View style={styles.statRow}>
+                <Text style={styles.statLabel}>PLAYER:</Text>
+                <Text style={styles.statValue}>{gameState.player1.hits} HP</Text>
+              </View>
+              <View style={styles.statRow}>
+                <Text style={styles.statLabel}>BOT:</Text>
+                <Text style={styles.statValue}>{gameState.player2.hits} HP</Text>
+              </View>
             </View>
+            <Pressable
+              style={({ pressed }) => [
+                styles.restartButton,
+                pressed && styles.restartPressed,
+              ]}
+              onPress={resetGame}
+            >
+              <Text style={styles.restartButtonText}>🔄 FIGHT AGAIN</Text>
+            </Pressable>
           </View>
-        )}
+        </View>
+      )}
 
-        {/* Controls */}
-        <Controls
-          onMoveLeft={() => movePlayer1('left')}
-          onMoveRight={() => movePlayer1('right')}
-          onLightAttack={() => handleAttack('player1', 'light')}
-          onHeavyAttack={() => handleAttack('player1', 'heavy')}
-          onParry={() => handleParry('player1')}
-          disabled={gameState.gameOver}
-        />
-      </ImageBackground>
+      {/* Controls */}
+      <Controls
+        onMoveLeft={() => movePlayer1('left')}
+        onMoveRight={() => movePlayer1('right')}
+        onLightAttack={() => handleAttack('player1', 'light')}
+        onHeavyAttack={() => handleAttack('player1', 'heavy')}
+        onParryStart={() => handleParryStart('player1')}
+        onParryEnd={() => handleParryEnd('player1')}
+        disabled={gameState.gameOver}
+      />
     </View>
   );
 }
@@ -239,22 +273,45 @@ export default function GameScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#000',
   },
   background: {
-    flex: 1,
-    backgroundColor: '#87CEEB',
+    ...StyleSheet.absoluteFillObject,
+  },
+  ground: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 220,
+    backgroundColor: '#8B4513',
+  },
+  groundLine: {
+    height: 6,
+    backgroundColor: '#654321',
   },
   header: {
-    paddingTop: 20,
+    paddingTop: 50,
     alignItems: 'center',
+    zIndex: 10,
   },
   title: {
-    fontSize: 28,
+    fontSize: 40,
+    fontWeight: '900',
+    color: '#FFF',
+    textShadowColor: '#000',
+    textShadowOffset: { width: 4, height: 4 },
+    textShadowRadius: 8,
+    letterSpacing: 3,
+  },
+  subtitle: {
+    fontSize: 18,
     fontWeight: 'bold',
-    color: '#2C3E50',
-    textShadowColor: '#FFF',
+    color: '#FFD700',
+    marginTop: 8,
+    textShadowColor: '#000',
     textShadowOffset: { width: 2, height: 2 },
-    textShadowRadius: 3,
+    textShadowRadius: 4,
   },
   gameOverContainer: {
     position: 'absolute',
@@ -262,39 +319,81 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.8)',
+    backgroundColor: 'rgba(0,0,0,0.85)',
     justifyContent: 'center',
     alignItems: 'center',
+    zIndex: 100,
   },
   gameOverPanel: {
     backgroundColor: '#FFF',
     padding: 40,
-    borderRadius: 20,
+    borderRadius: 25,
     alignItems: 'center',
-    borderWidth: 5,
+    borderWidth: 6,
     borderColor: '#2C3E50',
+    minWidth: 350,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.5,
+    shadowRadius: 20,
+    elevation: 20,
   },
   gameOverTitle: {
-    fontSize: 36,
+    fontSize: 42,
     fontWeight: 'bold',
-    marginBottom: 10,
+    marginBottom: 15,
   },
   gameOverText: {
-    fontSize: 20,
-    marginBottom: 30,
+    fontSize: 22,
+    marginBottom: 25,
     color: '#7F8C8D',
+    textAlign: 'center',
+  },
+  statsContainer: {
+    backgroundColor: '#ECF0F1',
+    padding: 20,
+    borderRadius: 15,
+    width: '100%',
+    marginBottom: 30,
+  },
+  statRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+  },
+  statLabel: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#2C3E50',
+  },
+  statValue: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#27AE60',
   },
   restartButton: {
     backgroundColor: '#27AE60',
-    paddingHorizontal: 40,
-    paddingVertical: 15,
-    borderRadius: 10,
-    borderWidth: 3,
+    paddingHorizontal: 50,
+    paddingVertical: 18,
+    borderRadius: 15,
+    borderWidth: 4,
     borderColor: '#229954',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    elevation: 8,
+  },
+  restartPressed: {
+    opacity: 0.8,
+    transform: [{ scale: 0.95 }],
   },
   restartButtonText: {
-    fontSize: 24,
+    fontSize: 26,
     fontWeight: 'bold',
     color: '#FFF',
+    textShadowColor: '#000',
+    textShadowOffset: { width: 1, height: 1 },
+    textShadowRadius: 2,
   },
 });

@@ -10,26 +10,85 @@ interface PlayerProps {
 
 export default function Player({ player, playerNumber, isBot }: PlayerProps) {
   const flashAnim = useRef(new Animated.Value(1)).current;
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const shakeAnim = useRef(new Animated.Value(0)).current;
+  const bounceAnim = useRef(new Animated.Value(0)).current;
 
-  // Animation de flash quand le joueur perd un hit
+  // Animation flash + shake quand touché
   useEffect(() => {
     if (player.hits < 5) {
+      Animated.parallel([
+        Animated.sequence([
+          Animated.timing(flashAnim, {
+            toValue: 0.3,
+            duration: 80,
+            useNativeDriver: true,
+          }),
+          Animated.timing(flashAnim, {
+            toValue: 1,
+            duration: 80,
+            useNativeDriver: true,
+          }),
+        ]),
+        Animated.sequence([
+          Animated.timing(shakeAnim, {
+            toValue: 10,
+            duration: 40,
+            useNativeDriver: true,
+          }),
+          Animated.timing(shakeAnim, {
+            toValue: -10,
+            duration: 40,
+            useNativeDriver: true,
+          }),
+          Animated.timing(shakeAnim, {
+            toValue: 0,
+            duration: 40,
+            useNativeDriver: true,
+          }),
+        ]),
+      ]).start();
+    }
+  }, [player.hits]);
+
+  // Animation attaque
+  useEffect(() => {
+    if (player.isAttacking) {
       Animated.sequence([
-        Animated.timing(flashAnim, {
-          toValue: 0.3,
+        Animated.timing(scaleAnim, {
+          toValue: 1.15,
           duration: 100,
           useNativeDriver: true,
         }),
-        Animated.timing(flashAnim, {
+        Animated.timing(scaleAnim, {
           toValue: 1,
           duration: 100,
           useNativeDriver: true,
         }),
       ]).start();
     }
-  }, [player.hits]);
+  }, [player.isAttacking]);
+
+  // Animation idle (bounce léger)
+  useEffect(() => {
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(bounceAnim, {
+          toValue: -5,
+          duration: 1000,
+          useNativeDriver: true,
+        }),
+        Animated.timing(bounceAnim, {
+          toValue: 0,
+          duration: 1000,
+          useNativeDriver: true,
+        }),
+      ])
+    ).start();
+  }, []);
 
   const backgroundColor = playerNumber === 1 ? '#FF6B6B' : '#4ECDC4';
+  const borderColor = playerNumber === 1 ? '#E74C3C' : '#3498DB';
   const emoji = playerNumber === 1 ? '🗑️' : '🤖';
 
   return (
@@ -39,28 +98,73 @@ export default function Player({ player, playerNumber, isBot }: PlayerProps) {
         {
           left: player.x,
           backgroundColor,
+          borderColor,
           opacity: flashAnim,
-          transform: [{ scaleX: player.facingRight ? 1 : -1 }],
+          transform: [
+            { scaleX: player.facingRight ? 1 : -1 },
+            { scale: scaleAnim },
+            { translateX: shakeAnim },
+            { translateY: bounceAnim },
+          ],
         },
       ]}
     >
-      <Text style={styles.emoji}>{emoji}</Text>
-      
-      {player.isParrying && (
-        <View style={styles.shield}>
-          <Text style={styles.shieldIcon}>🛡️</Text>
+      {/* Ombre */}
+      <View style={styles.shadow} />
+
+      {/* Corps principal */}
+      <View style={styles.body}>
+        <Text style={styles.emoji}>{emoji}</Text>
+
+        {/* Effet stun */}
+        {player.isStunned && (
+          <View style={styles.stunContainer}>
+            <Text style={styles.stunIcon}>💫</Text>
+          </View>
+        )}
+
+        {/* Bouclier parade */}
+        {player.isParrying && (
+          <Animated.View style={styles.shieldContainer}>
+            <Text style={styles.shieldIcon}>🛡️</Text>
+          </Animated.View>
+        )}
+
+        {/* Effet d'attaque */}
+        {player.isAttacking && (
+          <View
+            style={[
+              styles.attackContainer,
+              player.facingRight ? styles.attackRight : styles.attackLeft,
+            ]}
+          >
+            <Text style={styles.attackIcon}>💥</Text>
+          </View>
+        )}
+      </View>
+
+      {/* Barre de vie moderne */}
+      <View style={styles.healthBarContainer}>
+        <View style={styles.healthBarBackground}>
+          {[...Array(5)].map((_, i) => (
+            <View
+              key={i}
+              style={[
+                styles.healthSegment,
+                {
+                  backgroundColor: i < player.hits ? '#27AE60' : '#34495E',
+                  opacity: i < player.hits ? 1 : 0.4,
+                },
+              ]}
+            />
+          ))}
         </View>
-      )}
-      
-      {player.isAttacking && (
-        <View style={styles.attackIndicator}>
-          <Text style={styles.attackIcon}>💥</Text>
-        </View>
-      )}
-      
-      <View style={styles.hitsContainer}>
-        <Text style={styles.hitsText}>
-          {'❤️'.repeat(player.hits)}
+      </View>
+
+      {/* Label joueur */}
+      <View style={[styles.label, { backgroundColor: borderColor }]}>
+        <Text style={styles.labelText}>
+          {playerNumber === 1 ? 'PLAYER' : 'BOT'}
         </Text>
       </View>
     </Animated.View>
@@ -70,42 +174,88 @@ export default function Player({ player, playerNumber, isBot }: PlayerProps) {
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
-    width: 100,
-    height: 120,
-    bottom: 50,
-    borderRadius: 10,
+    width: 120,
+    height: 140,
+    bottom: 60,
+    borderRadius: 15,
+    borderWidth: 4,
+  },
+  shadow: {
+    position: 'absolute',
+    bottom: -20,
+    left: 15,
+    right: 15,
+    height: 12,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    borderRadius: 50,
+    zIndex: -1,
+  },
+  body: {
+    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 3,
-    borderColor: '#000',
   },
   emoji: {
-    fontSize: 50,
+    fontSize: 60,
   },
-  shield: {
+  stunContainer: {
     position: 'absolute',
-    top: -10,
-    left: -10,
+    top: -15,
   },
-  shieldIcon: {
-    fontSize: 30,
-  },
-  attackIndicator: {
-    position: 'absolute',
-    right: -30,
-  },
-  attackIcon: {
+  stunIcon: {
     fontSize: 35,
   },
-  hitsContainer: {
+  shieldContainer: {
     position: 'absolute',
-    bottom: -25,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 10,
+    top: -20,
+    left: -15,
   },
-  hitsText: {
-    fontSize: 14,
+  shieldIcon: {
+    fontSize: 40,
+  },
+  attackContainer: {
+    position: 'absolute',
+    top: 30,
+  },
+  attackRight: {
+    right: -45,
+  },
+  attackLeft: {
+    left: -45,
+  },
+  attackIcon: {
+    fontSize: 40,
+  },
+  healthBarContainer: {
+    position: 'absolute',
+    bottom: -35,
+    left: 10,
+    right: 10,
+  },
+  healthBarBackground: {
+    flexDirection: 'row',
+    gap: 3,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    padding: 4,
+    borderRadius: 8,
+  },
+  healthSegment: {
+    flex: 1,
+    height: 8,
+    borderRadius: 4,
+  },
+  label: {
+    position: 'absolute',
+    top: -25,
+    left: 20,
+    right: 20,
+    paddingVertical: 4,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  labelText: {
+    color: '#FFF',
+    fontSize: 10,
+    fontWeight: 'bold',
   },
 });
