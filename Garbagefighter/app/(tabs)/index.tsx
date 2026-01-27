@@ -40,13 +40,17 @@ export default function HomeScreen() {
         style={styles.background}
       />
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView 
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+      >
         {/* Titre principal */}
         <View style={styles.titleContainer}>
-          <Text style={[styles.title, { fontSize: IS_PHONE ? 36 : 56 }]}>
+          <Text style={[styles.title, { fontSize: IS_PHONE ? 32 : 48 }]}>
             🗑️ GARBAGE
           </Text>
-          <Text style={[styles.title, { fontSize: IS_PHONE ? 36 : 56 }]}>
+          <Text style={[styles.title, { fontSize: IS_PHONE ? 32 : 48 }]}>
             FIGHTER 🗑️
           </Text>
         </View>
@@ -95,25 +99,21 @@ export default function HomeScreen() {
           onPress={startGame}
           disabled={!selectedMode}
         >
-          <Text style={[styles.playButtonText, { fontSize: IS_PHONE ? 22 : 28 }]}>
+          <Text style={[styles.playButtonText, { fontSize: IS_PHONE ? 20 : 26 }]}>
             ⚔️ FIGHT!
           </Text>
         </Pressable>
 
-        {/* Instructions */}
+        {/* Instructions compactes */}
         <View style={styles.instructionsContainer}>
           <Text style={styles.instructionsTitle}>HOW TO PLAY</Text>
           <View style={styles.instructionsRow}>
             <Text style={styles.instructionsText}>◀ ▶ Move</Text>
+            <Text style={styles.instructionsText}>👊 Light</Text>
           </View>
           <View style={styles.instructionsRow}>
-            <Text style={styles.instructionsText}>👊 Light Attack</Text>
-          </View>
-          <View style={styles.instructionsRow}>
-            <Text style={styles.instructionsText}>💪 Heavy Attack</Text>
-          </View>
-          <View style={styles.instructionsRow}>
-            <Text style={styles.instructionsText}>🛡️ Hold to Parry (-50% dmg)</Text>
+            <Text style={styles.instructionsText}>💪 Heavy</Text>
+            <Text style={styles.instructionsText}>🛡️ Hold Parry</Text>
           </View>
         </View>
 
@@ -133,12 +133,12 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    paddingBottom: 40,
+    justifyContent: 'center',
+    paddingBottom: 20,
   },
   titleContainer: {
-    marginTop: SCREEN_HEIGHT * 0.08,
+    marginTop: SCREEN_HEIGHT * 0.04,
     alignItems: 'center',
-    marginBottom: 10,
   },
   title: {
     fontWeight: '900',
@@ -146,29 +146,30 @@ const styles = StyleSheet.create({
     textShadowColor: '#e94560',
     textShadowOffset: { width: 3, height: 3 },
     textShadowRadius: 8,
-    letterSpacing: 3,
+    letterSpacing: 2,
   },
   subtitle: {
-    fontSize: IS_PHONE ? 14 : 18,
+    fontSize: IS_PHONE ? 12 : 16,
     color: '#e94560',
     fontWeight: 'bold',
     letterSpacing: 2,
-    marginBottom: 30,
+    marginTop: 8,
+    marginBottom: 25,
     textAlign: 'center',
   },
   menuContainer: {
     flexDirection: 'column',
     alignItems: 'center',
-    gap: 15,
-    marginBottom: 30,
-    paddingHorizontal: 20,
+    gap: 12,
+    marginBottom: 20,
+    paddingHorizontal: 15,
   },
   menuButton: {
     width: '100%',
-    maxWidth: 350,
-    paddingVertical: IS_PHONE ? 20 : 30,
+    maxWidth: 320,
+    paddingVertical: IS_PHONE ? 16 : 24,
     backgroundColor: 'rgba(255,255,255,0.1)',
-    borderRadius: 20,
+    borderRadius: 16,
     borderWidth: 3,
     borderColor: 'rgba(255,255,255,0.2)',
     alignItems: 'center',
@@ -176,47 +177,33 @@ const styles = StyleSheet.create({
   menuButtonSelected: {
     backgroundColor: 'rgba(233, 69, 96, 0.3)',
     borderColor: '#e94560',
-    shadowColor: '#e94560',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.6,
-    shadowRadius: 10,
-    elevation: 8,
   },
   menuButtonPressed: {
     transform: [{ scale: 0.98 }],
   },
   buttonEmoji: {
-    fontSize: IS_PHONE ? 40 : 50,
-    marginBottom: 8,
+    fontSize: IS_PHONE ? 32 : 42,
   },
   buttonTitle: {
-    fontSize: IS_PHONE ? 18 : 22,
+    fontSize: IS_PHONE ? 16 : 20,
     fontWeight: 'bold',
     color: '#FFF',
-    textShadowColor: '#000',
-    textShadowOffset: { width: 2, height: 2 },
-    textShadowRadius: 3,
+    marginTop: 4,
   },
   buttonSubtitle: {
-    fontSize: IS_PHONE ? 12 : 14,
+    fontSize: IS_PHONE ? 10 : 12,
     color: '#AAA',
-    marginTop: 4,
   },
   playButton: {
     backgroundColor: '#27AE60',
-    paddingHorizontal: 50,
-    paddingVertical: IS_PHONE ? 14 : 20,
+    paddingHorizontal: 45,
+    paddingVertical: IS_PHONE ? 12 : 16,
     borderRadius: 50,
     borderWidth: 4,
     borderColor: '#229954',
     alignSelf: 'center',
-    marginBottom: 30,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 10,
-    minWidth: 200,
+    marginBottom: 20,
+    minWidth: 180,
   },
   playButtonDisabled: {
     backgroundColor: '#555',
@@ -230,41 +217,39 @@ const styles = StyleSheet.create({
   playButtonText: {
     fontWeight: 'bold',
     color: '#FFF',
-    textShadowColor: '#000',
-    textShadowOffset: { width: 2, height: 2 },
-    textShadowRadius: 4,
     textAlign: 'center',
   },
   instructionsContainer: {
     backgroundColor: 'rgba(0,0,0,0.4)',
-    paddingVertical: 15,
-    paddingHorizontal: 25,
-    borderRadius: 15,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 12,
     alignSelf: 'center',
     width: '90%',
-    maxWidth: 350,
+    maxWidth: 320,
   },
   instructionsTitle: {
-    fontSize: IS_PHONE ? 14 : 16,
+    fontSize: 12,
     fontWeight: 'bold',
     color: '#FFD700',
-    marginBottom: 12,
+    marginBottom: 8,
     textAlign: 'center',
     letterSpacing: 2,
   },
   instructionsRow: {
-    marginBottom: 6,
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    marginBottom: 4,
   },
   instructionsText: {
-    fontSize: IS_PHONE ? 12 : 14,
+    fontSize: 11,
     color: '#DDD',
-    textAlign: 'center',
   },
   footer: {
-    fontSize: 12,
+    fontSize: 10,
     color: '#666',
     textAlign: 'center',
-    marginTop: 20,
+    marginTop: 15,
   },
 });
 

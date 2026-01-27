@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Pressable, Text, StyleSheet, Dimensions } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { View, Pressable, Text, StyleSheet, Dimensions, Animated } from 'react-native';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const IS_PHONE = SCREEN_WIDTH < 768;
@@ -30,18 +30,74 @@ export default function Controls({
   onParryEnd,
   disabled = false,
 }: ControlsProps) {
+  // Refs pour le mouvement continu (multi-touch support)
+  const leftPressedRef = useRef(false);
+  const rightPressedRef = useRef(false);
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  // Animation de mise à l'échelle
+  useEffect(() => {
+    if (disabled) {
+      Animated.spring(scaleAnim, {
+        toValue: 0.95,
+        useNativeDriver: true,
+      }).start();
+    } else {
+      Animated.spring(scaleAnim, {
+        toValue: 1,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [disabled]);
+
+  // Gérer le mouvement continu avec setInterval (supporte multi-touch)
+  useEffect(() => {
+    if (disabled) return;
+
+    const moveInterval = setInterval(() => {
+      if (leftPressedRef.current) {
+        onMoveLeft();
+      }
+      if (rightPressedRef.current) {
+        onMoveRight();
+      }
+    }, 50); // 20 movements per second
+
+    return () => clearInterval(moveInterval);
+  }, [onMoveLeft, onMoveRight, disabled]);
+
+  const handleLeftPressIn = () => {
+    if (!disabled) leftPressedRef.current = true;
+  };
+
+  const handleLeftPressOut = () => {
+    leftPressedRef.current = false;
+  };
+
+  const handleRightPressIn = () => {
+    if (!disabled) rightPressedRef.current = true;
+  };
+
+  const handleRightPressOut = () => {
+    rightPressedRef.current = false;
+  };
+
   return (
-    <View style={styles.container}>
-      {/* D-Pad Gauche (LEFT/RIGHT uniquement) */}
+    <Animated.View style={[
+      styles.container,
+      { transform: [{ scale: scaleAnim }] },
+    ]}>
+      {/* D-Pad Gauche (LEFT/RIGHT uniquement) - avec support multi-touch */}
       <View style={styles.dpadContainer}>
         <Pressable
           style={({ pressed }) => [
             styles.dpadButton,
             styles.dpadLeft,
-            pressed && styles.pressed,
+            pressed && styles.buttonPressed,
             disabled && styles.disabled,
           ]}
-          onPress={onMoveLeft}
+          onPressIn={handleLeftPressIn}
+          onPressOut={handleLeftPressOut}
           disabled={disabled}
         >
           <Text style={styles.dpadText}>◀</Text>
@@ -50,10 +106,11 @@ export default function Controls({
           style={({ pressed }) => [
             styles.dpadButton,
             styles.dpadRight,
-            pressed && styles.pressed,
+            pressed && styles.buttonPressed,
             disabled && styles.disabled,
           ]}
-          onPress={onMoveRight}
+          onPressIn={handleRightPressIn}
+          onPressOut={handleRightPressOut}
           disabled={disabled}
         >
           <Text style={styles.dpadText}>▶</Text>
@@ -67,7 +124,7 @@ export default function Controls({
             style={({ pressed }) => [
               styles.actionButton,
               styles.lightButton,
-              pressed && styles.pressed,
+              pressed && styles.buttonPressed,
               disabled && styles.disabled,
             ]}
             onPress={onLightAttack}
@@ -80,7 +137,7 @@ export default function Controls({
             style={({ pressed }) => [
               styles.actionButton,
               styles.heavyButton,
-              pressed && styles.pressed,
+              pressed && styles.buttonPressed,
               disabled && styles.disabled,
             ]}
             onPress={onHeavyAttack}
@@ -94,7 +151,7 @@ export default function Controls({
           style={({ pressed }) => [
             styles.actionButton,
             styles.parryButton,
-            (pressed) && styles.parryActive,
+            pressed && styles.parryActive,
             disabled && styles.disabled,
           ]}
           onPressIn={onParryStart}
@@ -105,7 +162,7 @@ export default function Controls({
           <Text style={styles.actionLabel}>PARRY (HOLD)</Text>
         </Pressable>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -137,12 +194,8 @@ const styles = StyleSheet.create({
     borderColor: '#1A252F',
     borderRadius: DPAD_SIZE / 2,
   },
-  dpadLeft: {
-    /* LEFT positionné à gauche */
-  },
-  dpadRight: {
-    /* RIGHT positionné à droite */
-  },
+  dpadLeft: {},
+  dpadRight: {},
   dpadText: {
     fontSize: DPAD_SIZE * 0.5,
     color: '#FFF',
@@ -201,7 +254,7 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 1, height: 1 },
     textShadowRadius: 2,
   },
-  pressed: {
+  buttonPressed: {
     opacity: 0.7,
     transform: [{ scale: 0.92 }],
   },

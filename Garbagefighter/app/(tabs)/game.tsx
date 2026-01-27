@@ -339,31 +339,31 @@ export default function GameScreen() {
         />
       )}
 
-          {/* Mode 2J: Contrôles séparés (P1 à gauche, P2 à droite) */}
-          {isTwoPlayer && (
-            <>
-              <PlayerControls
-                playerNumber={1}
-                onMoveLeft={() => movePlayer1('left')}
-                onMoveRight={() => movePlayer1('right')}
-                onLightAttack={() => handleAttack('player1', 'light')}
-                onHeavyAttack={() => handleAttack('player1', 'heavy')}
-                onParryStart={() => handleParryStart('player1')}
-                onParryEnd={() => handleParryEnd('player1')}
-                disabled={gameState.gameOver}
-              />
-              <PlayerControls
-                playerNumber={2}
-                onMoveLeft={() => movePlayer2('left')}
-                onMoveRight={() => movePlayer2('right')}
-                onLightAttack={() => handleAttack('player2', 'light')}
-                onHeavyAttack={() => handleAttack('player2', 'heavy')}
-                onParryStart={() => handleParryStart('player2')}
-                onParryEnd={() => handleParryEnd('player2')}
-                disabled={gameState.gameOver}
-              />
-            </>
-          )}
+      {/* Mode 2J: Contrôles séparés (P1 à gauche, P2 à droite) */}
+      {isTwoPlayer && (
+        <>
+          <PlayerControls
+            playerNumber={1}
+            onMoveLeft={() => movePlayer1('left')}
+            onMoveRight={() => movePlayer1('right')}
+            onLightAttack={() => handleAttack('player1', 'light')}
+            onHeavyAttack={() => handleAttack('player1', 'heavy')}
+            onParryStart={() => handleParryStart('player1')}
+            onParryEnd={() => handleParryEnd('player1')}
+            disabled={gameState.gameOver}
+          />
+          <PlayerControls
+            playerNumber={2}
+            onMoveLeft={() => movePlayer2('left')}
+            onMoveRight={() => movePlayer2('right')}
+            onLightAttack={() => handleAttack('player2', 'light')}
+            onHeavyAttack={() => handleAttack('player2', 'heavy')}
+            onParryStart={() => handleParryStart('player2')}
+            onParryEnd={() => handleParryEnd('player2')}
+            disabled={gameState.gameOver}
+          />
+        </>
+      )}
     </SafeAreaView>
   );
 }

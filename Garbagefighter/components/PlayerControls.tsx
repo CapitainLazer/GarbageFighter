@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Pressable, Text, StyleSheet, Dimensions } from 'react-native';
+import React, { useEffect, useRef, useCallback } from 'react';
+import { View, Pressable, Text, StyleSheet, Dimensions, Animated } from 'react-native';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const IS_PHONE = SCREEN_WIDTH < 768;
@@ -36,24 +36,74 @@ export default function PlayerControls({
   const emoji = isLeftSide ? '🗑️' : '🤖';
   const label = isLeftSide ? 'P1' : 'P2';
 
+  // Refs séparés pour chaque instance du composant
+  const leftPressedRef = useRef(false);
+  const rightPressedRef = useRef(false);
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  // Démarrer/arrêter le mouvement continu
+  useEffect(() => {
+    if (disabled) return;
+
+    const intervalId = setInterval(() => {
+      if (leftPressedRef.current) {
+        onMoveLeft();
+      }
+      if (rightPressedRef.current) {
+        onMoveRight();
+      }
+    }, 30); // ~33 updates per second pour un mouvement fluide
+
+    return () => clearInterval(intervalId);
+  }, [onMoveLeft, onMoveRight, disabled]);
+
+  // Animation de mise à l'échelle
+  useEffect(() => {
+    Animated.spring(scaleAnim, {
+      toValue: disabled ? 0.95 : 1,
+      useNativeDriver: true,
+    }).start();
+  }, [disabled, scaleAnim]);
+
+  const handleLeftPressIn = useCallback(() => {
+    if (!disabled) leftPressedRef.current = true;
+  }, [disabled]);
+
+  const handleLeftPressOut = useCallback(() => {
+    leftPressedRef.current = false;
+  }, []);
+
+  const handleRightPressIn = useCallback(() => {
+    if (!disabled) rightPressedRef.current = true;
+  }, [disabled]);
+
+  const handleRightPressOut = useCallback(() => {
+    rightPressedRef.current = false;
+  }, []);
+
   return (
-    <View style={[
+    <Animated.View style={[
       styles.container,
       isLeftSide ? styles.containerLeft : styles.containerRight,
+      { transform: [{ scale: scaleAnim }] },
     ]}>
-      {/* Label du joueur */}
-      <Text style={styles.playerLabel}>{emoji} {label}</Text>
+      {/* Label du joueur - MIRRORED pour P2 */}
+      <Text style={[
+        styles.playerLabel,
+        !isLeftSide && styles.playerLabelMirrored,
+      ]}>{emoji} {label}</Text>
 
-      {/* D-Pad */}
+      {/* D-Pad avec support multi-touch */}
       <View style={styles.dpadContainer}>
         <Pressable
           style={({ pressed }) => [
             styles.dpadButton,
             styles.dpadLeft,
-            pressed && styles.pressed,
+            pressed && styles.buttonPressed,
             disabled && styles.disabled,
           ]}
-          onPress={onMoveLeft}
+          onPressIn={handleLeftPressIn}
+          onPressOut={handleLeftPressOut}
           disabled={disabled}
         >
           <Text style={styles.dpadText}>◀</Text>
@@ -62,10 +112,11 @@ export default function PlayerControls({
           style={({ pressed }) => [
             styles.dpadButton,
             styles.dpadRight,
-            pressed && styles.pressed,
+            pressed && styles.buttonPressed,
             disabled && styles.disabled,
           ]}
-          onPress={onMoveRight}
+          onPressIn={handleRightPressIn}
+          onPressOut={handleRightPressOut}
           disabled={disabled}
         >
           <Text style={styles.dpadText}>▶</Text>
@@ -79,7 +130,7 @@ export default function PlayerControls({
             style={({ pressed }) => [
               styles.actionButton,
               styles.lightButton,
-              pressed && styles.pressed,
+              pressed && styles.buttonPressed,
               disabled && styles.disabled,
             ]}
             onPress={onLightAttack}
@@ -91,7 +142,7 @@ export default function PlayerControls({
             style={({ pressed }) => [
               styles.actionButton,
               styles.heavyButton,
-              pressed && styles.pressed,
+              pressed && styles.buttonPressed,
               disabled && styles.disabled,
             ]}
             onPress={onHeavyAttack}
@@ -104,7 +155,7 @@ export default function PlayerControls({
           style={({ pressed }) => [
             styles.actionButton,
             styles.parryButton,
-            (pressed) && styles.parryActive,
+            pressed && styles.parryActive,
             disabled && styles.disabled,
           ]}
           onPressIn={onParryStart}
@@ -114,7 +165,7 @@ export default function PlayerControls({
           <Text style={styles.actionEmoji}>🛡️</Text>
         </Pressable>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -141,6 +192,9 @@ const styles = StyleSheet.create({
     textShadowRadius: 3,
     marginBottom: 8,
     textAlign: 'center',
+  },
+  playerLabelMirrored: {
+    transform: [{ scaleX: -1 }],
   },
   dpadContainer: {
     flexDirection: 'row',
@@ -208,7 +262,7 @@ const styles = StyleSheet.create({
   actionEmoji: {
     fontSize: ACTION_SIZE * 0.4,
   },
-  pressed: {
+  buttonPressed: {
     opacity: 0.7,
     transform: [{ scale: 0.92 }],
   },
