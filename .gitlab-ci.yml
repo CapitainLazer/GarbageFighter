@@ -1,175 +1,46 @@
+image: node:20 # Image stable pour Expo/EAS
+
 stages:
-  - build
-  - release
+  - install
+  - build_preview
+  - deploy_production
+
+# Cache pour accélérer les futurs builds
+cache:
+  paths:
+    - Garbagefighter/node_modules/
 
 variables:
-  NODE_VERSION: "18"
-  WORK_DIR: "Garbagefighter"
-  
-# Cache pour accélérer les builds
-cache:
-  key: ${CI_COMMIT_REF_SLUG}
-  paths:
-    - ${WORK_DIR}/node_modules/
-    - ${WORK_DIR}/.npm/
+  PROJECT_DIR: "Garbagefighter"
 
-# ===================================
-# BUILD APK
-# ===================================
-build_apk:
-  stage: build
-  image: node:18
+# Étape 1 : Installation des dépendances
+install_dependencies:
+  stage: install
+  script:
+    - cd $PROJECT_DIR
+    - npm install
+    - npx eas-cli --version # Vérifie que EAS est prêt
   only:
     - main
-  before_script:
-    - echo "📂 Navigating to Garbagefighter directory..."
-    - cd ${WORK_DIR}
-    - echo "📦 Installing dependencies..."
-    - npm ci --cache .npm --prefer-offline
-  
+    - merge_requests
+
+# Étape 2 : Build de test (Preview) pour les branches de dev
+build_preview:
+  stage: build_preview
   script:
-    - echo "🚀 Starting APK build..."
-    
-    # Installer EAS CLI
+    - cd $PROJECT_DIR
     - npm install -g eas-cli
-    
-    # Se connecter à Expo avec le token
-    - eas login --non-interactive
-    
-    # Afficher la config pour debug
-    - echo "📋 Current configuration:"
-    - cat app.config.js
-    - npx expo config --type public
-    
-    # Lancer le build
-    - echo "🏗️ Launching EAS build..."
-    - eas build --platform android --profile preview --non-interactive --no-wait
-    
-    # Récupérer l'ID du build
-    - BUILD_ID=$(eas build:list --platform android --limit 1 --json | jq -r '.[0].id')
-    - echo "Build ID: $BUILD_ID"
-    - echo $BUILD_ID > build_id.txt
-    
-    # Attendre la fin du build (max 40 min)
-    - |
-      echo "⏳ Waiting for build to complete..."
-      for i in {1..80}; do
-        STATUS=$(eas build:view $BUILD_ID --json 2>/dev/null | jq -r '.status')
-        echo "⏳ Build status: $STATUS (check $i/80)"
-        
-        if [ "$STATUS" = "finished" ]; then
-          echo "✅ Build completed successfully!"
-          break
-        elif [ "$STATUS" = "errored" ] || [ "$STATUS" = "canceled" ]; then
-          echo "❌ Build failed with status: $STATUS"
-          eas build:view $BUILD_ID
-          exit 1
-        fi
-        
-        sleep 30
-      done
-    
-    # Vérifier que le build est bien terminé
-    - FINAL_STATUS=$(eas build:view $BUILD_ID --json | jq -r '.status')
-    - |
-      if [ "$FINAL_STATUS" != "finished" ]; then
-        echo "❌ Build did not complete in time. Status: $FINAL_STATUS"
-        exit 1
-      fi
-    
-    # Télécharger l'APK
-    - APK_URL=$(eas build:view $BUILD_ID --json | jq -r '.artifacts.buildUrl')
-    - echo "📥 Downloading APK from: $APK_URL"
-    - curl -L -o garbage-fighter.apk "$APK_URL"
-    
-    # Vérifier que l'APK a été téléchargé
-    - |
-      if [ ! -f garbage-fighter.apk ]; then
-        echo "❌ APK file not found!"
-        exit 1
-      fi
-    - ls -lh garbage-fighter.apk
-    - echo "✅ APK downloaded successfully"
-    
-  artifacts:
-    paths:
-      - ${WORK_DIR}/garbage-fighter.apk
-      - ${WORK_DIR}/build_id.txt
-    expire_in: 30 days
-  
-  timeout: 50 minutes
+    - eas build --platform android --profile preview --non-interactive
+  only:
+    - merge_requests
+  when: manual # On le lance manuellement pour ne pas consommer tes crédits Expo inutilement
 
-# ===================================
-# CREATE RELEASE
-# ===================================
-create_release:
-  stage: release
-  image: registry.gitlab.com/gitlab-org/release-cli:latest
+# Étape 3 : Déploiement Production (quand tu push sur main)
+deploy_android:
+  stage: deploy_production
+  script:
+    - cd $PROJECT_DIR
+    - npm install -g eas-cli
+    - eas build --platform android --profile production --non-interactive --auto-submit
   only:
     - main
-  dependencies:
-    - build_apk
-  
-  before_script:
-    - cd ${WORK_DIR}
-    - apk add --no-cache nodejs npm
-  
-  script:
-    - echo "📦 Preparing GitLab Release..."
-    - VERSION=$(node -p "require('./app.config.js').expo.version")
-    - VERSIONCODE=$(node -p "require('./app.config.js').expo.android.versionCode")
-    - TAG="v${VERSION}-build${CI_PIPELINE_IID}"
-    - echo "Release tag: $TAG"
-    - echo "Version: $VERSION"
-    - echo "Version Code: $VERSIONCODE"
-    
-    # Vérifier que l'APK existe
-    - ls -lh garbage-fighter.apk
-    
-  release:
-    tag_name: 'v$VERSION-build$CI_PIPELINE_IID'
-    name: 'Garbage Fighter v$VERSION (Build #$CI_PIPELINE_IID)'
-    description: |
-      # 🗑️ Garbage Fighter v$VERSION
-      
-      ## 📱 Installation
-      
-      1. **Téléchargez** le fichier `garbage-fighter.apk` ci-dessous
-      2. **Autorisez** les sources inconnues sur votre Android :
-         - Paramètres > Sécurité > Sources inconnues
-      3. **Installez** l'APK
-      4. **Profitez** du jeu ! 🎮
-      
-      ---
-      
-      ## 📊 Détails du Build
-      
-      | Info | Valeur |
-      |------|--------|
-      | **Version** | $VERSION |
-      | **Version Code** | $VERSIONCODE |
-      | **Build** | #$CI_PIPELINE_IID |
-      | **Commit** | `$CI_COMMIT_SHORT_SHA` |
-      | **Branch** | `$CI_COMMIT_REF_NAME` |
-      | **Date** | $CI_COMMIT_TIMESTAMP |
-      
-      ---
-      
-      ## 🔄 Changelog
-    
-      $CI_COMMIT_MESSAGE
-    
-      
-      ---
-      
-      ## ⚠️ Notes
-      
-      - Compatible Android 5.0 (API 21) et supérieur
-      - Nécessite ~50MB d'espace libre
-      - Permissions requises : Vibrations
-      
-    assets:
-      links:
-        - name: '📥 garbage-fighter.apk'
-          url: '$CI_PROJECT_URL/-/jobs/$CI_JOB_ID/artifacts/raw/Garbagefighter/garbage-fighter.apk'
-          link_type: 'package'
