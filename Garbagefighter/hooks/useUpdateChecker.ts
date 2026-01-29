@@ -3,7 +3,7 @@ import { Platform, Linking, Alert } from 'react-native';
 import Constants from 'expo-constants';
 
 // ⚠️ MODIFIER AVEC TON INFO GITLAB
-const GITLAB_PROJECT_ID = 'TON-USERNAME/minijeux-expo-rc'; // Exemple: 'john/minijeux-expo-rc'
+const GITLAB_PROJECT_ID = 'CapitainLazer/minijeux-expo-rc'; // Exemple: 'john/minijeux-expo-rc'
 const GITLAB_URL = 'https://gitlab.com';
 
 const CHECK_INTERVAL = 3600000; // 1 heure
