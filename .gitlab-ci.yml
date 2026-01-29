@@ -41,6 +41,7 @@ deploy_android:
   script:
     - cd $PROJECT_DIR
     - npm install -g eas-cli
+    - eas whoami # ✅ Diagnostic : vérifie si le token est bien reconnu
     - eas build --platform android --profile production --non-interactive --auto-submit
   only:
     - main
