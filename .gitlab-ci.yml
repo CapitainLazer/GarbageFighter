@@ -1,3 +1,142 @@
+# GitLab CI configuration for Expo (EAS) + automatic updates
+# - Runs installs in the `Garbagefighter` subfolder
+# - Publishes `eas update` on branch changes (auto-update)
+# - Builds preview (manual) for MRs
+# - Builds & submits production builds on `main`
+
+image: node:20
+
+stages:
+  - install
+  - update
+  - build_preview
+  - build_release
+  - deploy_production
+
+variables:
+  PROJECT_DIR: "Garbagefighter"
+  # Ensure npm cache is local to project
+  NPM_CONFIG_PREFIX: "$CI_PROJECT_DIR/.npm-global"
+
+# Cache node_modules to speed up repeated pipelines
+cache:
+  paths:
+    - ${PROJECT_DIR}/node_modules/
+
+# -------------------------
+# Install dependencies (used by other jobs)
+# -------------------------
+install_dependencies:
+  stage: install
+  image: node:20
+  script:
+    - echo "Installing project dependencies in ${PROJECT_DIR}..."
+    - cd ${PROJECT_DIR}
+    - npm ci --prefer-offline --no-audit
+    - npm run -s build || true
+  only:
+    - main
+    - merge_requests
+
+# -------------------------
+# Expo Update: publish OTA updates using EAS (run on branch updates)
+# This keeps Expo updates synced with Git commits.
+# -------------------------
+publish_update:
+  stage: update
+  image: node:20
+  script:
+    - echo "Preparing to publish EAS update for branch $CI_COMMIT_REF_NAME"
+    - cd ${PROJECT_DIR}
+    - apt-get update -y && apt-get install -y jq curl
+    - npm install -g eas-cli
+    - |
+      if [ -z "$EAS_TOKEN" ] && [ -z "$EXPO_TOKEN" ]; then
+        echo "WARNING: No EAS/EXPO token found in CI variables. Skipping eas update.";
+        exit 0;
+      fi
+    - if [ -n "$EAS_TOKEN" ]; then export EXPO_TOKEN="$EAS_TOKEN"; fi
+    - eas whoami || true
+    - echo "Publishing update (branch: $CI_COMMIT_REF_NAME)"
+    - eas update --branch "$CI_COMMIT_REF_NAME" --message "Auto update $CI_COMMIT_SHORT_SHA" --non-interactive || true
+  only:
+    - branches
+    - merge_requests
+  except:
+    - tags
+
+# -------------------------
+# Preview build (manual) for Merge Requests
+# -------------------------
+build_preview:
+  stage: build_preview
+  image: node:20
+  script:
+    - cd ${PROJECT_DIR}
+    - apt-get update -y && apt-get install -y jq curl
+    - npm install -g eas-cli
+    - if [ -z "$EAS_TOKEN" ] && [ -z "$EXPO_TOKEN" ]; then echo "No token found; preview build may fail"; fi
+    - eas build --platform android --profile preview --non-interactive || true
+  only:
+    - merge_requests
+  when: manual
+
+# -------------------------
+# Release build (artifact) - runs on main to produce an APK/AAB artifact
+# -------------------------
+build_release:
+  stage: build_release
+  image: node:20
+  script:
+    - cd ${PROJECT_DIR}
+    - apt-get update -y && apt-get install -y jq curl
+    - npm install -g eas-cli
+    - if [ -z "$EAS_TOKEN" ] && [ -z "$EXPO_TOKEN" ]; then echo "ERROR: No EXPO/EAS token configured. Aborting release build."; exit 1; fi
+    - if [ -n "$EAS_TOKEN" ]; then export EXPO_TOKEN="$EAS_TOKEN"; fi
+    - eas whoami
+    - eas build --platform android --profile preview --non-interactive --no-wait
+    - BUILD_ID=$(eas build:list --platform android --limit 1 --json | jq -r '.[0].id')
+    - echo "$BUILD_ID" > build_id.txt
+    - bash -lc '
+        for i in {1..60}; do
+          STATUS=$(eas build:view "$BUILD_ID" --json 2>/dev/null | jq -r ".status");
+          echo "Build status: $STATUS";
+          if [ "$STATUS" = "finished" ]; then break; fi;
+          if [ "$STATUS" = "errored" ]; then eas build:view "$BUILD_ID"; exit 1; fi;
+          sleep 30;
+        done
+      '
+  artifacts:
+    paths:
+      - ${PROJECT_DIR}/build_id.txt
+  only:
+    - main
+
+# -------------------------
+# Deploy production: production build + auto-submit to Play Store (requires Play credentials setup)
+# -------------------------
+deploy_production:
+  stage: deploy_production
+  image: node:20
+  script:
+    - cd ${PROJECT_DIR}
+    - apt-get update -y && apt-get install -y jq curl
+    - npm install -g eas-cli
+    - if [ -z "$EAS_TOKEN" ] && [ -z "$EXPO_TOKEN" ]; then echo "ERROR: No EXPO/EAS token configured. Aborting production deploy."; exit 1; fi
+    - if [ -n "$EAS_TOKEN" ]; then export EXPO_TOKEN="$EAS_TOKEN"; fi
+    - eas whoami
+    - eas build --platform android --profile production --non-interactive --auto-submit
+  only:
+    - main
+
+# -------------------------
+# Notes for maintainers
+# - Set `EAS_TOKEN` (or `EXPO_TOKEN`) as a protected CI variable in GitLab
+# - For auto-submit to Google Play, configure service account credentials in EAS and set the
+#   required secrets (GOOGLE_SERVICE_ACCOUNT_KEY) in EAS/project config or CI as needed.
+# - SUPABASE keys (if needed at build time) can be provided via `SUPABASE_URL` and
+#   `SUPABASE_ANON_KEY` CI variables and referenced by the app at runtime.
+# - This pipeline assumes EAS project is configured (`eas.json`) inside `Garbagefighter/`.
 image: node:20 # Image stable pour Expo/EAS
 
 stages:
