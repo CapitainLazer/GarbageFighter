@@ -1,49 +1,52 @@
-// app.config.js - Expo configuration (no JSX or React code allowed)
 import 'dotenv/config';
 
 export default {
   expo: {
-    name: 'Garbage Fighter',
-    slug: 'garbage-fighter',
-    version: '1.0.0',
-    orientation: 'landscape',
-    userInterfaceStyle: 'light',
-    icon: './assets/images/icon.png',
-    scheme: 'garbagefighter',
-    platforms: ['ios', 'android', 'web'],
+    name: "Garbage Fighter",
+    slug: "garbage-fighter",
+    version: "1.0.0",
+    orientation: "landscape",
+    userInterfaceStyle: "light",
+    icon: "./assets/images/icon.png",
+    scheme: "garbagefighter",
+    platforms: ["ios", "android", "web"],
     splash: {
-      image: './assets/images/splash-icon.png',
-      resizeMode: 'contain',
-      backgroundColor: '#0F0F1E',
+      image: "./assets/images/splash-icon.png",
+      resizeMode: "contain",
+      backgroundColor: "#0F0F1E"
     },
-    assetBundlePatterns: ['**/*'],
+    assetBundlePatterns: ["**/*"],
     ios: {
       supportsTablet: true,
-      bundleIdentifier: 'com.garbagefighter.app',
+      bundleIdentifier: "com.garbagefighter.app"
     },
     android: {
       adaptiveIcon: {
-        foregroundImage: './assets/images/adaptive-icon.png',
-        backgroundColor: '#0F0F1E',
+        foregroundImage: "./assets/images/adaptive-icon.png",
+        backgroundColor: "#0F0F1E"
       },
-      package: 'com.garbagefighter.app',
+      package: "com.garbagefighter.app",
       versionCode: 1,
-      permissions: ['VIBRATE'],
+      permissions: ["VIBRATE"]
     },
     web: {
-      bundler: 'metro',
-      output: 'static',
-      favicon: './assets/images/favicon.png',
+      bundler: "metro",
+      output: "static",
+      favicon: "./assets/images/favicon.png"
     },
-    plugins: ['expo-router'],
+    plugins: ["expo-router"],
     updates: {
-      enabled: false,
+      enabled: false
     },
     extra: {
-      router: { origin: false },
-      eas: { projectId: '912ce541-9bbc-45d9-a801-f4f57d0bd66c' },
-      SUPABASE_URL: process.env.SUPABASE_URL,
-      SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY,
-    },
-  },
+      router: {
+        origin: false
+      },
+      eas: {
+        projectId: "912ce541-9bbc-45d9-a801-f4f57d0bd66c"
+      },
+      supabaseUrl: process.env.SUPABASE_URL || "https://placeholder.supabase.co",
+      supabaseAnonKey: process.env.SUPABASE_ANON_KEY || "placeholder-key",
+    }
+  }
 };

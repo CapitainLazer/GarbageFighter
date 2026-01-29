@@ -1,13 +1,27 @@
 const fs = require('fs');
 const path = require('path');
 
-const appJsonPath = path.join(__dirname, '..', 'app.json');
-const appJson = JSON.parse(fs.readFileSync(appJsonPath, 'utf8'));
+const configPath = path.join(__dirname, '..', 'app.config.js');
 
-// Récupérer l'argument (major, minor, patch)
+// Lire le fichier app.config.js
+let configContent = fs.readFileSync(configPath, 'utf8');
+
+// Extraire la version actuelle via regex
+const versionMatch = configContent.match(/version:\s*["']([^"']+)["']/);
+const versionCodeMatch = configContent.match(/versionCode:\s*(\d+)/);
+
+if (!versionMatch) {
+  console.error('❌ Version non trouvée dans app.config.js');
+  process.exit(1);
+}
+
+const currentVersion = versionMatch[1];
+const currentVersionCode = versionCodeMatch ? parseInt(versionCodeMatch[1]) : 1;
+
+// Type de bump (major, minor, patch)
 const type = process.argv[2] || 'patch';
 
-const [major, minor, patch] = appJson.expo.version.split('.').map(Number);
+const [major, minor, patch] = currentVersion.split('.').map(Number);
 
 let newVersion;
 switch (type) {
@@ -23,11 +37,27 @@ switch (type) {
     break;
 }
 
-// Mettre à jour
-appJson.expo.version = newVersion;
-appJson.expo.android.versionCode = (appJson.expo.android.versionCode || 1) + 1;
+const newVersionCode = currentVersionCode + 1;
 
-fs.writeFileSync(appJsonPath, JSON.stringify(appJson, null, 2) + '\n');
+// Remplacer dans le fichier
+configContent = configContent.replace(
+  /version:\s*["'][^"']+["']/,
+  `version: "${newVersion}"`
+);
 
-console.log(`✅ Version mise à jour: ${newVersion}`);
-console.log(`📱 Version Code Android: ${appJson.expo.android.versionCode}`);
+configContent = configContent.replace(
+  /versionCode:\s*\d+/,
+  `versionCode: ${newVersionCode}`
+);
+
+// Sauvegarder
+fs.writeFileSync(configPath, configContent);
+
+console.log('✅ Version mise à jour avec succès !');
+console.log(`📱 Nouvelle version: ${newVersion}`);
+console.log(`🔢 Nouveau versionCode: ${newVersionCode}`);
+console.log('');
+console.log('Prochaines étapes :');
+console.log('  git add app.config.js');
+console.log(`  git commit -m "chore: bump version to ${newVersion}"`);
+console.log('  git push origin main');

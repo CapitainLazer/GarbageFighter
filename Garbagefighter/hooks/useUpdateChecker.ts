@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Platform, Linking, Alert } from 'react-native';
 import Constants from 'expo-constants';
 
-// ⚠️ MODIFIER AVEC TES INFOS GITLAB
-const GITLAB_PROJECT_ID = 'TON-USERNAME/garbage-fighter'; // Ex: 'john/garbage-fighter'
+// ⚠️ MODIFIER AVEC TON INFO GITLAB
+const GITLAB_PROJECT_ID = 'TON-USERNAME/minijeux-expo-rc'; // Exemple: 'john/minijeux-expo-rc'
 const GITLAB_URL = 'https://gitlab.com';
 
 const CHECK_INTERVAL = 3600000; // 1 heure
@@ -19,6 +19,7 @@ export function useUpdateChecker() {
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [checking, setChecking] = useState(false);
 
+  // Récupérer la version depuis app.config.js
   const currentVersion = Constants.expoConfig?.version || '1.0.0';
 
   const checkForUpdate = async () => {
@@ -27,10 +28,8 @@ export function useUpdateChecker() {
     setChecking(true);
 
     try {
-      // Encoder le project ID pour l'URL
       const encodedProjectId = encodeURIComponent(GITLAB_PROJECT_ID);
       
-      // Récupérer la dernière release GitLab
       const response = await fetch(
         `${GITLAB_URL}/api/v4/projects/${encodedProjectId}/releases`,
         {
@@ -55,13 +54,16 @@ export function useUpdateChecker() {
       }
 
       const latestRelease = releases[0];
-      const latestVersion = latestRelease.tag_name.replace('v', '').split('-')[0];
+      
+      // Extraire la version du tag (format: v1.0.0-build123)
+      const tagMatch = latestRelease.tag_name.match(/v?(\d+\.\d+\.\d+)/);
+      const latestVersion = tagMatch ? tagMatch[1] : latestRelease.tag_name;
 
-      // Comparer les versions
+      console.log(`Current version: ${currentVersion}, Latest: ${latestVersion}`);
+
       if (isNewerVersion(latestVersion, currentVersion)) {
-        // Trouver le lien de l'APK
         const apkLink = latestRelease.assets?.links?.find((link: any) =>
-          link.name?.includes('.apk') || link.link_type === 'package'
+          link.name?.includes('.apk') || link.url?.includes('.apk')
         );
 
         if (apkLink) {
@@ -74,6 +76,8 @@ export function useUpdateChecker() {
 
           showUpdateAlert(latestVersion, apkLink.url, latestRelease.description);
         }
+      } else {
+        console.log('✅ Application à jour');
       }
     } catch (error) {
       console.error('Erreur vérification MAJ:', error);
@@ -96,38 +100,32 @@ export function useUpdateChecker() {
   };
 
   const showUpdateAlert = (version: string, downloadUrl: string, changelog: string) => {
-    // Extraire la première ligne du changelog
-    const shortChangelog = changelog.split('\n')[0] || 'Nouvelle version disponible';
+    const shortChangelog = changelog.split('\n').slice(0, 3).join('\n') || 'Nouvelle version disponible';
     
     Alert.alert(
       '🎮 Mise à jour disponible !',
-      `Version ${version}\n\n${shortChangelog}\n\nVoulez-vous télécharger maintenant ?`,
+      `Version ${version} est maintenant disponible.\n\nVoulez-vous la télécharger ?`,
       [
         {
           text: 'Plus tard',
           style: 'cancel',
         },
         {
-          text: 'Voir détails',
-          onPress: () => {
-            Alert.alert('Changelog', changelog);
-          },
-        },
-        {
           text: 'Télécharger',
-          onPress: () => Linking.openURL(downloadUrl),
+          onPress: () => {
+            console.log('Ouverture du lien:', downloadUrl);
+            Linking.openURL(downloadUrl).catch(err => 
+              Alert.alert('Erreur', 'Impossible d\'ouvrir le lien de téléchargement')
+            );
+          },
           style: 'default',
         },
       ]
     );
   };
 
-  // Vérifier au lancement
   useEffect(() => {
-    // Attendre 3 secondes avant de vérifier (laisser l'app charger)
     const timeout = setTimeout(checkForUpdate, 3000);
-
-    // Vérifier toutes les heures
     const interval = setInterval(checkForUpdate, CHECK_INTERVAL);
 
     return () => {
