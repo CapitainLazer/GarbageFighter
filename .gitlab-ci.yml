@@ -22,46 +22,74 @@ build_apk:
   only:
     - main
   before_script:
-    - echo "Navigating to Garbagefighter directory..."
+    - echo "📂 Navigating to Garbagefighter directory..."
     - cd ${WORK_DIR}
-    - echo "Installing dependencies..."
+    - echo "📦 Installing dependencies..."
     - npm ci --cache .npm --prefer-offline
   
   script:
-    - echo "Starting APK build..."
-    - apt-get update -y && apt-get install -y jq curl
+    - echo "🚀 Starting APK build..."
+    
+    # Installer EAS CLI
     - npm install -g eas-cli
-    - if [ -n "$EAS_TOKEN" ]; then eas login --token "$EAS_TOKEN" --non-interactive || true; else echo "No EAS_TOKEN set; attempting non-interactive login may fail"; fi
-    - echo "Current configuration:"
+    
+    # Se connecter à Expo avec le token
+    - eas login --non-interactive
+    
+    # Afficher la config pour debug
+    - echo "📋 Current configuration:"
     - cat app.config.js
     - npx expo config --type public
-    - echo "Launching EAS build..."
+    
+    # Lancer le build
+    - echo "🏗️ Launching EAS build..."
     - eas build --platform android --profile preview --non-interactive --no-wait
-    - bash -lc '
-        BUILD_ID=$(eas build:list --platform android --limit 1 --json | jq -r ".[0].id");
-        echo "Build ID: $BUILD_ID";
-        echo "$BUILD_ID" > build_id.txt;
-        echo "Waiting for build to complete...";
-        for i in {1..80}; do
-          STATUS=$(eas build:view "$BUILD_ID" --json 2>/dev/null | jq -r ".status");
-          echo "Build status: $STATUS (check $i/80)";
-          if [ "$STATUS" = "finished" ]; then
-            echo "Build completed successfully!"; break;
-          elif [ "$STATUS" = "errored" ] || [ "$STATUS" = "canceled" ]; then
-            echo "Build failed with status: $STATUS"; eas build:view "$BUILD_ID"; exit 1;
-          fi;
-          sleep 30;
-        done;
-        FINAL_STATUS=$(eas build:view "$BUILD_ID" --json | jq -r ".status");
-        if [ "$FINAL_STATUS" != "finished" ]; then
-          echo "Build did not complete in time. Status: $FINAL_STATUS"; exit 1;
-        fi;
-        APK_URL=$(eas build:view "$BUILD_ID" --json | jq -r ".artifacts.buildUrl");
-        echo "Downloading APK from: $APK_URL";
-        curl -L -o garbage-fighter.apk "$APK_URL";
-        if [ ! -f garbage-fighter.apk ]; then echo "APK file not found!"; exit 1; fi;
-        ls -lh garbage-fighter.apk;
-      '
+    
+    # Récupérer l'ID du build
+    - BUILD_ID=$(eas build:list --platform android --limit 1 --json | jq -r '.[0].id')
+    - echo "Build ID: $BUILD_ID"
+    - echo $BUILD_ID > build_id.txt
+    
+    # Attendre la fin du build (max 40 min)
+    - |
+      echo "⏳ Waiting for build to complete..."
+      for i in {1..80}; do
+        STATUS=$(eas build:view $BUILD_ID --json 2>/dev/null | jq -r '.status')
+        echo "⏳ Build status: $STATUS (check $i/80)"
+        
+        if [ "$STATUS" = "finished" ]; then
+          echo "✅ Build completed successfully!"
+          break
+        elif [ "$STATUS" = "errored" ] || [ "$STATUS" = "canceled" ]; then
+          echo "❌ Build failed with status: $STATUS"
+          eas build:view $BUILD_ID
+          exit 1
+        fi
+        
+        sleep 30
+      done
+    
+    # Vérifier que le build est bien terminé
+    - FINAL_STATUS=$(eas build:view $BUILD_ID --json | jq -r '.status')
+    - |
+      if [ "$FINAL_STATUS" != "finished" ]; then
+        echo "❌ Build did not complete in time. Status: $FINAL_STATUS"
+        exit 1
+      fi
+    
+    # Télécharger l'APK
+    - APK_URL=$(eas build:view $BUILD_ID --json | jq -r '.artifacts.buildUrl')
+    - echo "📥 Downloading APK from: $APK_URL"
+    - curl -L -o garbage-fighter.apk "$APK_URL"
+    
+    # Vérifier que l'APK a été téléchargé
+    - |
+      if [ ! -f garbage-fighter.apk ]; then
+        echo "❌ APK file not found!"
+        exit 1
+      fi
+    - ls -lh garbage-fighter.apk
+    - echo "✅ APK downloaded successfully"
     
   artifacts:
     paths:
@@ -87,9 +115,9 @@ create_release:
     - apk add --no-cache nodejs npm
   
   script:
-    - echo "Preparing GitLab Release..."
-    - VERSION=$(node -p "require('./package.json').version")
-    - VERSIONCODE=$(node -e "const fs=require('fs');const s=fs.readFileSync('app.config.js','utf8');const m=s.match(/versionCode\s*:\s*(\d+)/);console.log(m?m[1]:0)")
+    - echo "📦 Preparing GitLab Release..."
+    - VERSION=$(node -p "require('./app.config.js').expo.version")
+    - VERSIONCODE=$(node -p "require('./app.config.js').expo.android.versionCode")
     - TAG="v${VERSION}-build${CI_PIPELINE_IID}"
     - echo "Release tag: $TAG"
     - echo "Version: $VERSION"
@@ -128,9 +156,10 @@ create_release:
       ---
       
       ## 🔄 Changelog
-
+```
       $CI_COMMIT_MESSAGE
-
+```
+      
       ---
       
       ## ⚠️ Notes
