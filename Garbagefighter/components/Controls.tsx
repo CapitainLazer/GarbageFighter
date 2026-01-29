@@ -19,6 +19,7 @@ interface ControlsProps {
   onParryStart: () => void;
   onParryEnd: () => void;
   disabled?: boolean;
+  heavyCooldownMs?: number;
 }
 
 export default function Controls({
@@ -29,6 +30,7 @@ export default function Controls({
   onParryStart,
   onParryEnd,
   disabled = false,
+  heavyCooldownMs = 0,
 }: ControlsProps) {
   // Refs pour le mouvement continu (multi-touch support)
   const leftPressedRef = useRef(false);
@@ -141,10 +143,15 @@ export default function Controls({
               disabled && styles.disabled,
             ]}
             onPress={onHeavyAttack}
-            disabled={disabled}
+            disabled={disabled || (heavyCooldownMs > 0)}
           >
             <Text style={styles.actionEmoji}>💪</Text>
             <Text style={styles.actionLabel}>HEAVY</Text>
+            {heavyCooldownMs > 0 && (
+              <View style={styles.cooldownOverlay} pointerEvents="none">
+                <Text style={styles.cooldownText}>{Math.ceil(heavyCooldownMs / 1000)}s</Text>
+              </View>
+            )}
           </Pressable>
         </View>
         <Pressable
@@ -260,6 +267,22 @@ const styles = StyleSheet.create({
   },
   disabled: {
     opacity: 0.4,
+  },
+  cooldownOverlay: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: ACTION_SIZE / 2,
+  },
+  cooldownText: {
+    color: '#FFF',
+    fontWeight: '700',
+    fontSize: IS_PHONE ? 14 : 16,
   },
 });
 

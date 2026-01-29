@@ -45,3 +45,8 @@ export const unstable_settings = {
   initialRouteName: 'lobby',
 };
 
+// Hide default stack header for this route (we render our own header)
+export const options = {
+  headerShown: false,
+};
+

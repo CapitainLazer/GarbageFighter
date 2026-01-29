@@ -286,6 +286,11 @@ export default function MultiplayerScreen() {
   );
 }
 
+// Hide the native header for this route (we render a custom header)
+export const options = {
+  headerShown: false,
+};
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,

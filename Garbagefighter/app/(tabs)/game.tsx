@@ -60,6 +60,7 @@ const initialPlayerState: PlayerState = {
   isAttacking: false,
   isParrying: false,
   cooldown: false,
+  cooldownUntil: undefined,
   isStunned: false,
   facingRight: true,
 };
@@ -335,6 +336,9 @@ export default function GameScreen() {
   const gameStateRef = useRef(gameState);
   useEffect(() => { gameStateRef.current = gameState; }, [gameState]);
 
+  // Session start time for playtime tracking
+  const sessionStartRef = useRef<number>(Date.now());
+
   // Process pending guest inputs (host only)
   useEffect(() => {
     if (!isHost || mode !== 'online') return;
@@ -381,7 +385,7 @@ export default function GameScreen() {
       const updatedPlayer1 = {
         ...prev.player1,
         x: newX,
-        facingRight: newX > prev.player2.x ? false : true,
+        facingRight: newX > prev.player2.x ? true : false,
       };
 
       const updated = { ...prev, player1: updatedPlayer1 };
@@ -405,7 +409,7 @@ export default function GameScreen() {
       const updatedPlayer2 = {
         ...prev.player2,
         x: newX,
-        facingRight: newX > prev.player1.x ? false : true,
+        facingRight: newX > prev.player1.x ? true : false,
       };
 
       const updated = { ...prev, player2: updatedPlayer2 };
@@ -482,10 +486,12 @@ export default function GameScreen() {
         const newHits = Math.max(0, defenderState.hits - damage);
         const isGameOver = newHits === 0;
 
+        const cooldownUntil = Date.now() + (attackConfig.cooldown || 0);
+
         const updated = {
           ...prev,
           [defender]: { ...defenderState, hits: newHits },
-          [attacker]: { ...attackerState, isAttacking: false, cooldown: true },
+          [attacker]: { ...attackerState, isAttacking: false, cooldown: true, cooldownUntil },
           gameOver: isGameOver,
           winner: isGameOver ? (attacker === 'player1' ? 1 : 2) : null,
         };
@@ -499,7 +505,7 @@ export default function GameScreen() {
         setGameState((prev) => {
           const updated = {
             ...prev,
-            [attacker]: { ...prev[attacker], cooldown: false },
+            [attacker]: { ...prev[attacker], cooldown: false, cooldownUntil: undefined },
           };
           if (mode === 'online') sendGameState(updated);
           return updated;
@@ -510,6 +516,26 @@ export default function GameScreen() {
 
   // Parry handlers
   const handleParryStart = useCallback((player: 'player1' | 'player2') => {
+    // Determine if this parry belongs to the local player
+    const isLocalActor = (player === 'player1' && (mode === 'local' || (mode === 'online' && isHost)))
+      || (player === 'player2' && (mode === 'online' && !isHost));
+
+    // Record parry for local player's persistent stats
+    if (isLocalActor) {
+      (async () => {
+        try {
+          const current = await loadStats();
+          const next = { ...current };
+          const dist = next.attackDistribution || { light: 0, heavy: 0, parry: 0 };
+          dist.parry = (dist.parry || 0) + 1;
+          next.attackDistribution = dist;
+          await saveStats(next);
+        } catch (e) {
+          console.warn('Failed to record parry', e);
+        }
+      })();
+    }
+
     if (mode === 'online' && !isHost) {
       sendInput({ parryStart: true, parrying: true });
       return;
@@ -517,9 +543,10 @@ export default function GameScreen() {
 
     setGameState((prev) => {
       if (prev.gameOver || prev[player].cooldown) return prev;
+      const cooldownUntil = Date.now() + 500;
       const updated = {
         ...prev,
-        [player]: { ...prev[player], isParrying: true, cooldown: true },
+        [player]: { ...prev[player], isParrying: true, cooldown: true, cooldownUntil },
       };
       if (mode === 'online') sendGameState(updated);
       return updated;
@@ -546,7 +573,7 @@ export default function GameScreen() {
       setGameState((prev) => {
         const updated = {
           ...prev,
-          [player]: { ...prev[player], cooldown: false },
+          [player]: { ...prev[player], cooldown: false, cooldownUntil: undefined },
         };
         if (mode === 'online') sendGameState(updated);
         return updated;
@@ -598,6 +625,26 @@ export default function GameScreen() {
             if (last.length > 10) last.splice(0, last.length - 10);
             next.last10Games = last;
 
+            // Session playtime (minutes) - add rounded minutes, at least 1
+            try {
+              const durationMs = Date.now() - (sessionStartRef.current || Date.now());
+              const minutes = Math.max(1, Math.ceil(durationMs / 60000));
+              next.totalPlayTimeMinutes = (current.totalPlayTimeMinutes || 0) + minutes;
+            } catch (e) {
+              console.warn('Failed to compute session playtime', e);
+            }
+
+            // Favorite move: compute from attackDistribution
+            try {
+              const dist = next.attackDistribution || { light: 0, heavy: 0, parry: 0 };
+              const entries: Array<[string, number]> = [['Light', dist.light || 0], ['Heavy', dist.heavy || 0], ['Parry', dist.parry || 0]];
+              const sorted = entries.sort((a, b) => b[1] - a[1]);
+              const top = sorted[0];
+              next.favoriteMove = top && top[1] > 0 ? top[0] : current.favoriteMove || '-';
+            } catch (e) {
+              console.warn('Failed to compute favorite move', e);
+            }
+
             // Persist and notify (saveStats will notify subscribers)
             await saveStats(next);
             console.log('Game stats updated', { win, next });
@@ -621,6 +668,8 @@ export default function GameScreen() {
     setWinner(null);
     setModalVisible(false);
     setRound(r => r + 1);
+    // reset session start time for the next round
+    sessionStartRef.current = Date.now();
   }, [getInitialPositions]);
 
   // Go to menu
@@ -691,6 +740,7 @@ export default function GameScreen() {
             onParryStart={() => handleParryStart('player1')}
             onParryEnd={() => handleParryEnd('player1')}
             disabled={gameState.gameOver}
+            heavyCooldownMs={Math.max(0, (gameState.player1.cooldownUntil || 0) - Date.now())}
           />
         )}
 
@@ -706,6 +756,7 @@ export default function GameScreen() {
               onParryStart={() => handleParryStart('player1')}
               onParryEnd={() => handleParryEnd('player1')}
               disabled={gameState.gameOver}
+              heavyCooldownMs={Math.max(0, (gameState.player1.cooldownUntil || 0) - Date.now())}
             />
             <PlayerControls
               playerNumber={2}
@@ -716,6 +767,7 @@ export default function GameScreen() {
               onParryStart={() => handleParryStart('player2')}
               onParryEnd={() => handleParryEnd('player2')}
               disabled={gameState.gameOver}
+              heavyCooldownMs={Math.max(0, (gameState.player2.cooldownUntil || 0) - Date.now())}
             />
           </>
         )}

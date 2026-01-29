@@ -104,7 +104,6 @@ export default function Player({ player, playerNumber, isBot }: PlayerProps) {
           borderColor,
           opacity: flashAnim,
           transform: [
-            { scaleX: player.facingRight ? 1 : -1 },
             { scale: scaleAnim },
             { translateX: shakeAnim },
             { translateY: bounceAnim },

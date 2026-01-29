@@ -20,6 +20,7 @@ interface PlayerControlsProps {
   onParryStart: () => void;
   onParryEnd: () => void;
   disabled?: boolean;
+  heavyCooldownMs?: number;
 }
 
 export default function PlayerControls({
@@ -31,6 +32,7 @@ export default function PlayerControls({
   onParryStart,
   onParryEnd,
   disabled = false,
+  heavyCooldownMs = 0,
 }: PlayerControlsProps) {
   const isLeftSide = playerNumber === 1;
   const emoji = isLeftSide ? '🗑️' : '🤖';
@@ -174,12 +176,17 @@ export default function PlayerControls({
             onPressIn={() => handlePressIn('action')}
             onPressOut={() => handlePressOut('action')}
             onPress={onHeavyAttack}
-            disabled={disabled}
+            disabled={disabled || (heavyCooldownMs > 0)}
             accessibilityLabel={`Heavy attack for ${isLeftSide ? 'Player 1' : 'Player 2'}`}
             accessibilityHint="Perform a powerful heavy attack"
             accessibilityRole="button"
           >
             <Text style={styles.actionEmoji}>💪</Text>
+            {heavyCooldownMs > 0 && (
+              <View style={styles.cooldownOverlay} pointerEvents="none">
+                <Text style={styles.cooldownText}>{Math.ceil(heavyCooldownMs / 1000)}s</Text>
+              </View>
+            )}
           </Pressable>
         </View>
         <Pressable
@@ -305,6 +312,22 @@ const styles = StyleSheet.create({
   },
   disabled: {
     opacity: 0.4,
+  },
+  cooldownOverlay: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: ACTION_SIZE / 2,
+  },
+  cooldownText: {
+    color: '#FFF',
+    fontWeight: '700',
+    fontSize: IS_PHONE ? 12 : 14,
   },
 });
 

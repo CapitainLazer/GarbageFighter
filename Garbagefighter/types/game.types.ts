@@ -5,6 +5,7 @@ export interface PlayerState {
   isAttacking: boolean;
   isParrying: boolean;
   cooldown: boolean;
+  cooldownUntil?: number;
   isStunned: boolean;
   facingRight: boolean;
 }

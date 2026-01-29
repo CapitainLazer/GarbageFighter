@@ -286,10 +286,10 @@ export default function StatsScreen() {
   const cardPadding = IS_PHONE ? 16 : 24;
   const maxWidth = IS_TABLET ? 600 : SCREEN_WIDTH - 32;
 
-  // card style: make square tiles and equal size
+  // card style: make square tiles and equal size, fit four across when possible
   const cardWrapperStyle: ViewStyle = IS_TABLET
-    ? { flex: 1, aspectRatio: 1, margin: 8, maxWidth: maxWidth / 2 - 16 }
-    : { width: '45%', aspectRatio: 1, margin: 8 } as ViewStyle;
+    ? { width: Math.floor((maxWidth - 32) / 4), aspectRatio: 1, margin: 8 }
+    : { width: '23%', aspectRatio: 1, margin: 8 } as ViewStyle;
 
   return (
     <SafeAreaView style={styles.container}>
@@ -455,19 +455,23 @@ const styles = StyleSheet.create({
     color: '#B0B0B0',
   },
   statsGrid: {
-    flexDirection: IS_TABLET ? 'row' : 'column',
+    flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   statCardWrapper: {
-    flex: IS_TABLET ? 1 : undefined,
-    minWidth: IS_TABLET ? 150 : undefined,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: 12,
   },
   statCard: {
     borderRadius: 20,
     padding: 20,
     alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+    height: '100%',
     // Shadow
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
