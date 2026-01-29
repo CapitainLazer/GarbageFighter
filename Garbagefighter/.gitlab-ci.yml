@@ -30,6 +30,7 @@ build_apk:
     - echo "🚀 Starting APK build..."
     
     # Installer EAS CLI
+    - apt-get update -y && apt-get install -y jq curl
     - npm install -g eas-cli
     
     # Se connecter à Expo
@@ -86,20 +87,20 @@ create_release:
     - build_apk
   script:
     - echo "📦 Creating GitLab Release..."
-    - VERSION=$(node -p "require('./app.json').expo.version")
+    - VERSION=$(node -p "require('./package.json').version")
     - TAG="v${VERSION}-${CI_PIPELINE_IID}"
     - echo "Release tag: $TAG"
     
   release:
     tag_name: 'v${CI_COMMIT_SHORT_SHA}'
-    name: 'Garbage Fighter v$(node -p "require(\"./app.json\").expo.version")'
+    name: 'Garbage Fighter v$(node -p "require(\"./package.json\").version")'
     description: |
       🎮 **Garbage Fighter** - Build automatique
       
       📱 Téléchargez l'APK ci-dessous pour installer le jeu
       
       ## 📊 Informations
-      - **Version**: $(node -p "require('./app.json').expo.version")
+      - **Version**: $(node -p "require('./package.json').version")
       - **Build**: #${CI_PIPELINE_IID}
       - **Commit**: ${CI_COMMIT_SHORT_SHA}
       - **Date**: ${CI_COMMIT_TIMESTAMP}
