@@ -1,7 +1,7 @@
 export default {
   expo: {
     name: "Garbage Fighter",
-    slug: "garbagefighter",
+    slug: "garbage-fighter",
     version: "1.0.0",
     orientation: "landscape",
     extra: {
@@ -16,6 +16,11 @@ export default {
     },
     runtimeVersion: {
       policy: "appVersion"
+    }
+    ,
+    android: {
+      package: "com.garbagefighter.app",
+      versionCode: 1
     }
   }
 };
