@@ -3,9 +3,50 @@
 ## Introduction
 Garbagefighter est un jeu de combat en 2D où deux joueurs s'affrontent dans une arène. Le jeu propose des mécaniques de combat dynamiques, des animations immersives, et des contrôles intuitifs. Il est développé avec React Native et Expo.
 
----
 
-## Gameplay
+ **Compatibilité Multi-Dispositifs** : Un design réactif fonctionne bien sur téléphones et tablettes.
+ 
+ ---
+ 
+ ## Mises à jour récentes (29 janvier 2026)
+ 
+ ### Résumé des changements importants
+ - **Version** : `package.json` a été mis à jour (bump de version, ex. → 1.1.0).
+ - **EAS / CI** : Le pipeline GitLab CI a été adapté pour utiliser `eas` (Expo Application Services) pour les mises à jour OTA et les builds natives. Les scripts CI exigent désormais une variable protégée `EAS_TOKEN` (ou `EXPO_TOKEN`).
+ - **app.config.js** : `android.package` et `android.versionCode` ont été ajoutés dans `Garbagefighter/app.config.js` pour corriger l'erreur de build EAS : "android.package is not defined".
+ - **Workflow Git** : Un revert sur `main` a été tenté mais la branche `main` est protégée ; une branche corrective `fix/revert-ci-changes` a été créée et poussée plutôt que d'utiliser un force-push.
+ 
+ ### Actions requises (CI / déploiement)
+ - Dans GitLab, ajoutez la variable protégée `EAS_TOKEN` (ou `EXPO_TOKEN`) aux variables du projet. Sans cette variable, les jobs `eas update` et `eas build` échoueront avec : "An Expo user account is required..."
+ - Si vous voulez l'auto-submit sur Google Play, configurez le compte de service Google et les secrets EAS correspondants (service account JSON) dans les variables protégées.
+ 
+ ### Fichiers et emplacements clés
+ - `Garbagefighter/app.config.js` : contient maintenant `android.package` et `android.versionCode`.
+ - `.gitlab-ci.yml` (à la racine) : pipeline pour `eas update` (OTA) et `eas build` (Android/iOS). Vérifiez que la version dans `package.json` est correcte avant de lancer une release.
+ 
+ ### Commandes utiles
+ Pour finaliser et pousser la mise à jour locale du fichier de config/documentation :
+ 
+ ```bash
+ git add Garbagefighter/app.config.js CompleteDocumentation.md
+ git commit -m "chore: doc + add android.package for EAS builds"
+ git push origin main
+ ```
+ 
+ Si `main` est protégé ou si vous préférez créer une branche :
+ 
+ ```bash
+ git checkout -b fix/docs-and-config-android
+ git add Garbagefighter/app.config.js CompleteDocumentation.md
+ git commit -m "chore: update docs and add android.package"
+ git push origin fix/docs-and-config-android
+ ```
+ 
+ ### Remarques finales
+ - N'utilisez pas `git push --force` sur `main` si la branche est protégée. Préférez créer une branche et ouvrir une MR (merge request).
+ - Après avoir ajouté `EAS_TOKEN` dans GitLab, déclenchez ou relancez le pipeline pour vérifier que `eas whoami`, `eas update` et `eas build` fonctionnent correctement.
+ 
+ ---
 
 ### Objectif
 Le but du jeu est de réduire les points de vie de l'adversaire à zéro en utilisant des attaques et des parades stratégiques.
