@@ -2,18 +2,19 @@ image: node:20
 
 stages:
   - install
-  - deploy_updates
-  - build_native
+  - deploy_update
+  - build_production
 
 variables:
-  PROJECT_DIR: "Garbagefighter"
+  PROJECT_DIR: "Garbagefighter" # Chemin vers ton application Expo
 
 cache:
+  key: ${CI_COMMIT_REF_SLUG}
   paths:
     - $PROJECT_DIR/node_modules/
 
-# 1. Installation
-install:
+# 1. Installation des dépendances
+install_dependencies:
   stage: install
   script:
     - cd $PROJECT_DIR
@@ -22,21 +23,26 @@ install:
     - main
     - cicd
 
-# 2. Mises à jour OTA (Over-The-Air) pour Supabase et le code
-# C'est ici que tu envoies tes modifs instantanément
-pdeploy_ota:
-  stage: deploy_updates
+# 2. Mise à jour automatique (OTA Update)
+# Envoie le nouveau code JS/TS directement aux utilisateurs sans réinstaller l'app
+deploy_ota_update:
+  stage: deploy_update
   script:
-    - cd Garbagefighter
-    - npm install -g eas-cli@latest # Force la dernière version pour éviter les bugs de schéma
-    # ✅ CORRECT : eas update ne valide QUE le code JS/TS et Supabase
+    - cd $PROJECT_DIR
+    - npm install -g eas-cli
     - eas update --branch production --message "$CI_COMMIT_MESSAGE" --non-interactive
+  only:
+    - main
+  environment: production
 
+# 3. Build complet de l'APK (Production)
+# Nécessaire uniquement pour les changements natifs (icônes, plugins, etc.)
 build_android:
-  stage: build_native
+  stage: build_production
   script:
-    - cd Garbagefighter
-    - npm install -g eas-cli@latest
-    # ✅ CORRECT : Le flag est ici, pas dans le fichier JSON
-    - eas build --platform android --profile production --non-interactive --auto-submit
-  when: manual
+    - cd $PROJECT_DIR
+    - npm install -g eas-cli
+    - eas build --platform android --profile production --non-interactive 
+  only:
+    - main
+  when: manual # Déclenchement manuel pour économiser tes crédits Expo
