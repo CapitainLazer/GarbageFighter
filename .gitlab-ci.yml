@@ -50,22 +50,7 @@ build_apk:
     - echo $BUILD_ID > build_id.txt
 
     # Attendre la fin du build (max 30 min)
-    - |
-      for i in {1..60}; do
-        STATUS=$(eas build:view $BUILD_ID --json | jq -r '.status')
-        echo "⏳ Build status: $STATUS (check $i/60)"
-        
-        if [ "$STATUS" = "finished" ]; then
-          echo "✅ Build completed!"
-          break
-        elif [ "$STATUS" = "errored" ]; then
-          echo "❌ Build failed!"
-          eas build:view $BUILD_ID --json
-          exit 1
-        fi
-        
-        sleep 30
-      done
+    - bash -lc 'for i in {1..60}; do STATUS=$(eas build:view "$BUILD_ID" --json | jq -r ".status"); echo "⏳ Build status: $STATUS (check $i/60)"; if [ "$STATUS" = "finished" ]; then echo "✅ Build completed!"; break; elif [ "$STATUS" = "errored" ]; then echo "❌ Build failed!"; eas build:view "$BUILD_ID" --json; exit 1; fi; sleep 30; done'
 
     # Télécharger l'APK
     - APK_URL=$(eas build:view $BUILD_ID --json | jq -r '.artifacts.buildUrl')
