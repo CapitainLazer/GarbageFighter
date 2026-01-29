@@ -1,18 +1,21 @@
 {
+  "cli": {
+    "version": ">= 5.0.0"
+  },
   "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal"
+    },
     "preview": {
-      "android": {
-        "buildType": "apk"
-      },
-      "env": {
-        "APP_ENV": "preview"
-      }
+      "distribution": "internal",
+      "channel": "preview"
     },
     "production": {
-      "autoSubmit": true,
-      "env": {
-        "APP_ENV": "production"
-      }
+      "channel": "production"
     }
+  },
+  "submit": {
+    "production": {}
   }
 }

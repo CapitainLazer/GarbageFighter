@@ -2,51 +2,47 @@ image: node:20
 
 stages:
   - install
-  - deploy_update
-  image: node:20
+  - deploy_updates
+  - deploy_build
 
-  stages:
-    - install
-    - deploy_update
-    - build_production
+variables:
+  PROJECT_DIR: "Garbagefighter" # Le dossier où se trouve ton code
 
-  variables:
-    PROJECT_DIR: "Garbagefighter"
+# Cache pour gagner du temps sur les installations
+cache:
+  key: ${CI_COMMIT_REF_SLUG}
+  paths:
+    - $PROJECT_DIR/node_modules/
 
-  cache:
-    key: ${CI_COMMIT_REF_SLUG}
-    paths:
-      - $PROJECT_DIR/node_modules/
+# Job 1 : Installation des dépendances
+install:
+  stage: install
+  script:
+    - cd $PROJECT_DIR
+    - npm install
+  only:
+    - main
+    - cicd
 
-  # 1. Installation des dépendances (avec éventuelles variables Supabase)
-  install_dependencies:
-    stage: install
-    script:
-      - cd $PROJECT_DIR
-      - npm install
-    only:
-      - main
-      - cicd
+# Job 2 : Mise à jour automatique (OTA Update)
+# Cela permet aux joueurs de recevoir tes modifs instantanément
+push_update:
+  stage: deploy_updates
+  script:
+    - cd $PROJECT_DIR
+    - npm install -g eas-cli
+    - eas update --branch production --message "$CI_COMMIT_MESSAGE" --non-interactive
+  only:
+    - main # On ne met à jour la prod que depuis la branche principale
 
-  # 2. Mise à jour automatique (OTA)
-  # Envoie le code JS/TS directement aux joueurs sans réinstaller l'app
-  deploy_ota_update:
-    stage: deploy_update
-    script:
-      - cd $PROJECT_DIR
-      - npm install -g eas-cli
-      - eas update --branch production --message "$CI_COMMIT_MESSAGE" --non-interactive
-    only:
-      - main
-
-  # 3. Build complet (APK) (manuel)
-  # Nécessaire uniquement pour les changements natifs (icônes, plugins, etc.)
-  build_android:
-    stage: build_production
-    script:
-      - cd $PROJECT_DIR
-      - npm install -g eas-cli
-      - eas build --platform android --profile production --non-interactive --auto-submit
-    only:
-      - main
-    when: manual
+# Job 3 : Compilation de l'APK (Build complet)
+# À ne lancer que si tu modifies les icônes, splash screen ou plugins natifs
+build_android:
+  stage: deploy_build
+  script:
+    - cd $PROJECT_DIR
+    - npm install -g eas-cli
+    - eas build --platform android --profile production --non-interactive --auto-submit
+  only:
+    - main
+  when: manual # On le laisse en manuel pour économiser tes crédits Expo
