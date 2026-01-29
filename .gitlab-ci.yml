@@ -24,23 +24,19 @@ install:
 
 # 2. Mises à jour OTA (Over-The-Air) pour Supabase et le code
 # C'est ici que tu envoies tes modifs instantanément
-push_ota_update:
+pdeploy_ota:
   stage: deploy_updates
   script:
-    - cd $PROJECT_DIR
-    - npm install -g eas-cli
+    - cd Garbagefighter
+    - npm install -g eas-cli@latest # Force la dernière version pour éviter les bugs de schéma
+    # ✅ CORRECT : eas update ne valide QUE le code JS/TS et Supabase
     - eas update --branch production --message "$CI_COMMIT_MESSAGE" --non-interactive
-  only:
-    - main
 
-# 3. Build complet de l'APK
-# On utilise le flag --auto-submit ICI, pas dans le eas.json
 build_android:
   stage: build_native
   script:
-    - cd $PROJECT_DIR
-    - npm install -g eas-cli
-    - eas build --platform android --profile production --non-interactive
-  only:
-    - main
+    - cd Garbagefighter
+    - npm install -g eas-cli@latest
+    # ✅ CORRECT : Le flag est ici, pas dans le fichier JSON
+    - eas build --platform android --profile production --non-interactive --auto-submit
   when: manual
