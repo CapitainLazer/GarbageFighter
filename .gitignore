@@ -1,0 +1,45 @@
+# Root .gitignore for the workspace
+
+# dependencies
+node_modules/
+
+# Expo / project
+Garbagefighter/.expo/
+Garbagefighter/dist/
+Garbagefighter/web-build/
+Garbagefighter/expo-env.d.ts
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# local env files
+.env*.local
+
+# typescript
+*.tsbuildinfo
+
+# generated native folders (project-level)
+/Garbagefighter/ios
+/Garbagefighter/android
+
+# Editor
+.vscode/
+.idea/
