@@ -29,44 +29,18 @@ build_apk:
   
   script:
     - echo "Starting APK build..."
-    
-    # Installer EAS CLI
+    - apt-get update -y && apt-get install -y jq curl
     - npm install -g eas-cli
-    
-    # Se connecter à Expo avec le token
-    - eas login --non-interactive
-    
-    # Afficher la config pour debug
+    - if [ -n "$EAS_TOKEN" ]; then eas login --token "$EAS_TOKEN" --non-interactive || true; else echo "No EAS_TOKEN set; attempting non-interactive login may fail"; fi
     - echo "Current configuration:"
     - cat app.config.js
     - npx expo config --type public
-    
-    # Lancer le build
     - echo "Launching EAS build..."
     - eas build --platform android --profile preview --non-interactive --no-wait
-    
-      - apt-get update -y && apt-get install -y jq curl
-      - npm install -g eas-cli
     - BUILD_ID=$(eas build:list --platform android --limit 1 --json | jq -r '.[0].id')
     - echo "Build ID: $BUILD_ID"
-      - if [ -n "$EAS_TOKEN" ]; then eas login --token "$EAS_TOKEN" --non-interactive || true; else echo "No EAS_TOKEN set; attempting non-interactive login may fail"; fi
-    
-    # Attendre la fin du build (max 40 min)
-    - bash -lc 'echo "Waiting for build to complete..."; for i in {1..80}; do STATUS=$(eas build:view "$BUILD_ID" --json 2>/dev/null | jq -r ".status"); echo "Build status: $STATUS (check $i/80)"; if [ "$STATUS" = "finished" ]; then echo "Build completed successfully!"; break; elif [ "$STATUS" = "errored" ] || [ "$STATUS" = "canceled" ]; then echo "Build failed with status: $STATUS"; eas build:view "$BUILD_ID"; exit 1; fi; sleep 30; done'
-    
-    # Vérifier que le build est bien terminé
-    - FINAL_STATUS=$(eas build:view $BUILD_ID --json | jq -r '.status')
-    - bash -lc 'if [ "$FINAL_STATUS" != "finished" ]; then echo "Build did not complete in time. Status: $FINAL_STATUS"; exit 1; fi'
-    
-    # Télécharger l'APK
-    - APK_URL=$(eas build:view $BUILD_ID --json | jq -r '.artifacts.buildUrl')
-    - echo "Downloading APK from: $APK_URL"
-    - curl -L -o garbage-fighter.apk "$APK_URL"
-    
-    # Vérifier que l'APK a été téléchargé
-    - bash -lc 'if [ ! -f garbage-fighter.apk ]; then echo "APK file not found!"; exit 1; fi'
-    - ls -lh garbage-fighter.apk
-      - bash -lc '
+    - echo "$BUILD_ID" > build_id.txt
+    - bash -lc '
         echo "Waiting for build to complete...";
         for i in {1..80}; do
           STATUS=$(eas build:view "$BUILD_ID" --json 2>/dev/null | jq -r ".status");
