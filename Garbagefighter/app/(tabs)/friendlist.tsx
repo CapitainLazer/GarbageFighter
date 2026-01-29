@@ -1,16 +1,23 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   Dimensions,
-  SafeAreaView,
   StatusBar,
   FlatList,
   Pressable,
   Alert,
+  TextInput,
+  Modal,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { supabase } from '../../utils/supabase';
+import { v4 as uuidv4 } from 'uuid';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const IS_PHONE = SCREEN_WIDTH < 768;
@@ -35,7 +42,147 @@ const MOCK_FRIENDS: Friend[] = [
 
 export default function FriendListScreen() {
   const [friends, setFriends] = useState<Friend[]>(MOCK_FRIENDS);
+  const [newFriendName, setNewFriendName] = useState('');
+  const [userId, setUserId] = useState<string>('');
 
+  // Chat state
+  const [chatVisible, setChatVisible] = useState(false);
+  const [activeFriend, setActiveFriend] = useState<Friend | null>(null);
+  const [messages, setMessages] = useState<Array<{ id: string; from: string; to: string; text: string; created_at: string }>>([]);
+  const [messageText, setMessageText] = useState('');
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+
+  const loadUserId = useCallback(async () => {
+    try {
+      const stored = await AsyncStorage.getItem('gf_user_id');
+      if (stored) {
+        setUserId(stored);
+        return stored;
+      }
+      const id = uuidv4();
+      await AsyncStorage.setItem('gf_user_id', id);
+      setUserId(id);
+      return id;
+    } catch (err) {
+      console.warn('Failed to load user id', err);
+      const id = uuidv4();
+      setUserId(id);
+      return id;
+    }
+  }, []);
+
+  const persistFriendsLocal = async (list: Friend[]) => {
+    try {
+      await AsyncStorage.setItem('gf_friends', JSON.stringify(list));
+    } catch (err) {
+      console.warn('Failed to persist friends locally', err);
+    }
+  };
+
+  const loadFriends = useCallback(async () => {
+    const uid = await loadUserId();
+    // Try Supabase first
+    try {
+      const { data, error }: any = await supabase.from('friends').select('*').eq('owner_id', uid);
+      if (!error && data) {
+        setFriends(data);
+        return;
+      }
+    } catch (err) {
+      // fallback to local
+    }
+
+    // Local fallback
+    try {
+      const raw = await AsyncStorage.getItem('gf_friends');
+      if (raw) {
+        setFriends(JSON.parse(raw));
+      }
+    } catch (err) {
+      console.warn('Failed to load local friends', err);
+    }
+  }, [loadUserId]);
+
+  useEffect(() => { loadFriends(); }, [loadFriends]);
+
+  const addFriendLocal = async (friend: Friend) => {
+    const next = [friend, ...friends];
+    setFriends(next);
+    await persistFriendsLocal(next);
+  };
+
+  const addFriend = async () => {
+    const name = newFriendName.trim();
+    if (!name) return Alert.alert('Name required', 'Please enter a friend name');
+    const id = uuidv4();
+    const friend: Friend = { id, name, status: 'offline', avatar: '👤' };
+
+    try {
+      const uid = userId || (await loadUserId());
+      const { data, error }: any = await supabase.from('friends').insert({ id, owner_id: uid, name, status: 'offline', avatar: friend.avatar });
+      if (error) throw error;
+      setNewFriendName('');
+      // refresh list
+      await loadFriends();
+      return;
+    } catch (err) {
+      // fallback to local
+      await addFriendLocal(friend);
+      setNewFriendName('');
+      return;
+    }
+  };
+
+  const loadMessages = async (friendId: string) => {
+    try {
+      const uid = userId || (await loadUserId());
+      const { data, error }: any = await supabase
+        .from('messages')
+        .select('*')
+        .or(`and(from_id.eq.${uid},to_id.eq.${friendId}),and(from_id.eq.${friendId},to_id.eq.${uid})`)
+        .order('created_at', { ascending: true });
+      if (!error && data) {
+        setMessages(data);
+        return;
+      }
+    } catch (err) {
+      // load from local
+    }
+
+    // local fallback
+    try {
+      const raw = await AsyncStorage.getItem(`gf_messages_${friendId}`);
+      if (raw) setMessages(JSON.parse(raw));
+    } catch (err) {
+      console.warn('Failed to load local messages', err);
+    }
+  };
+
+  const persistMessagesLocal = async (friendId: string, msgs: any[]) => {
+    try { await AsyncStorage.setItem(`gf_messages_${friendId}`, JSON.stringify(msgs)); } catch (e) { }
+  };
+
+  const sendMessage = async (text: string) => {
+    if (!activeFriend) return;
+    const uid = userId || (await loadUserId());
+    const msg = { id: uuidv4(), from: uid, to: activeFriend.id, text, created_at: new Date().toISOString() };
+    try {
+      const { data, error }: any = await supabase.from('messages').insert(msg);
+      if (error) throw error;
+      setMessages(prev => [...prev, msg]);
+      await persistMessagesLocal(activeFriend.id, [...messagesRef.current, msg]);
+      setMessageText('');
+      return;
+    } catch (err) {
+      // fallback local
+      const next = [...messagesRef.current, msg];
+      setMessages(next);
+      await persistMessagesLocal(activeFriend.id, next);
+      setMessageText('');
+      return;
+    }
+  };
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'online': return '#27AE60';
@@ -111,6 +258,19 @@ export default function FriendListScreen() {
         style={styles.background}
       />
 
+      <View style={styles.addContainer}>
+        <TextInput
+          value={newFriendName}
+          onChangeText={setNewFriendName}
+          placeholder="Add friend by name"
+          placeholderTextColor="#999"
+          style={styles.addInput}
+        />
+        <Pressable style={styles.addButton} onPress={addFriend} accessibilityLabel="Add friend">
+          <Text style={styles.addButtonText}>Add</Text>
+        </Pressable>
+      </View>
+
       <View style={styles.header}>
         <View style={styles.headerContent}>
           <Text style={styles.headerTitle}>👥 Friends</Text>
@@ -135,6 +295,44 @@ export default function FriendListScreen() {
           </View>
         }
       />
+
+      {/* Chat Modal */}
+      <Modal visible={chatVisible} animationType="slide" onRequestClose={() => setChatVisible(false)}>
+        <SafeAreaView style={styles.chatContainer}>
+          <View style={styles.chatHeader}>
+            <Text style={styles.chatTitle}>{activeFriend?.name}</Text>
+            <Pressable onPress={() => setChatVisible(false)}>
+              <Text style={styles.closeText}>Close</Text>
+            </Pressable>
+          </View>
+
+          <FlatList
+            data={messages}
+            keyExtractor={(m) => m.id}
+            renderItem={({ item }) => (
+              <View style={[styles.chatBubble, item.from === userId ? styles.chatBubbleRight : styles.chatBubbleLeft]}>
+                <Text style={styles.chatText}>{item.text}</Text>
+                <Text style={styles.chatTime}>{new Date(item.created_at).toLocaleTimeString()}</Text>
+              </View>
+            )}
+          />
+
+          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+            <View style={styles.chatInputRow}>
+              <TextInput
+                value={messageText}
+                onChangeText={setMessageText}
+                placeholder="Type a message"
+                placeholderTextColor="#999"
+                style={styles.messageInput}
+              />
+              <Pressable style={styles.sendButton} onPress={() => sendMessage(messageText)}>
+                <Text style={styles.sendText}>Send</Text>
+              </Pressable>
+            </View>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -182,4 +380,61 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#AAA',
   },
+  friendAvatar: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  avatarText: { fontSize: 20 },
+  statusContainer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  statusDot: { width: 8, height: 8, borderRadius: 4, marginRight: 6 },
+  actionContainer: { marginLeft: 8 },
+  inviteButton: { backgroundColor: 'rgba(255,255,255,0.04)', padding: 8, borderRadius: 8 },
+  inviteButtonText: { color: '#FFF', fontWeight: '700' },
+  headerContent: { alignItems: 'center' },
+  statsContainer: { marginTop: 6 },
+  statsText: { color: '#BBB' },
+  emptyContainer: { alignItems: 'center', paddingTop: 40 },
+  emptyText: { fontSize: 18, color: '#FFF', marginBottom: 6 },
+  emptySubtext: { color: '#AAA' },
+  addContainer: {
+    flexDirection: 'row',
+    paddingHorizontal: 15,
+    paddingVertical: 10,
+    alignItems: 'center',
+    gap: 8,
+  },
+  addInput: {
+    flex: 1,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    color: '#FFF',
+    height: 44,
+  },
+  addButton: {
+    marginLeft: 8,
+    backgroundColor: '#27AE60',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  addButtonText: { color: '#FFF', fontWeight: '700' },
+  chatContainer: { flex: 1, backgroundColor: '#0b0f1a' },
+  chatHeader: { flexDirection: 'row', justifyContent: 'space-between', padding: 16, alignItems: 'center' },
+  chatTitle: { color: '#FFF', fontSize: 18, fontWeight: '700' },
+  closeText: { color: '#AAA' },
+  chatBubble: { margin: 8, padding: 10, borderRadius: 8, maxWidth: '75%' },
+  chatBubbleLeft: { backgroundColor: 'rgba(255,255,255,0.08)', alignSelf: 'flex-start' },
+  chatBubbleRight: { backgroundColor: '#27AE60', alignSelf: 'flex-end' },
+  chatText: { color: '#FFF' },
+  chatTime: { color: '#CCC', fontSize: 10, marginTop: 4 },
+  chatInputRow: { flexDirection: 'row', padding: 12, alignItems: 'center', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.03)' },
+  messageInput: { flex: 1, backgroundColor: 'rgba(255,255,255,0.04)', borderRadius: 8, paddingHorizontal: 12, color: '#FFF', height: 44 },
+  sendButton: { marginLeft: 8, backgroundColor: '#2980B9', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 8 },
+  sendText: { color: '#FFF', fontWeight: '700' },
 });

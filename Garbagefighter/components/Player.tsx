@@ -337,4 +337,23 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: 'bold',
   },
+  // Particle effects for attacks
+  particle: {
+    position: 'absolute',
+  },
+  particle1: {
+    top: 10,
+    left: 5,
+  },
+  particle2: {
+    top: 25,
+    left: 10,
+  },
+  particle3: {
+    top: 5,
+    left: 20,
+  },
+  particleText: {
+    fontSize: 16,
+  },
 });

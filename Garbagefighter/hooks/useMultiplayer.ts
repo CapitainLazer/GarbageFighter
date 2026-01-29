@@ -132,14 +132,23 @@ export const useMultiplayer = (
       channelRef.current = null;
     }
 
-    const channel = supabase.channel(`room-${roomId}-${Date.now()}`);
-    channelRef.current = channel;
+    let channel: any;
+    try {
+      channel = supabase.channel(`room-${roomId}-${Date.now()}`);
+      channelRef.current = channel;
+    } catch (err) {
+      console.error('Failed to create Supabase channel during reconnect:', err);
+      setError('Failed to reconnect: Supabase not configured or unreachable');
+      setConnectionState('failed');
+      onConnectionChange?.('failed');
+      return;
+    }
 
     // Set retry flag
     isRetryingRef.current = true;
 
     channel
-      .on('broadcast', { event: 'player-move' }, (payload) => {
+      .on('broadcast', { event: 'player-move' }, (payload: any) => {
         try {
           const receivedState: PlayerState = payload.payload;
           setOpponentState(receivedState);
@@ -148,7 +157,7 @@ export const useMultiplayer = (
           console.error('Error parsing opponent state:', err);
         }
       })
-      .on('broadcast', { event: 'game-state' }, (payload) => {
+      .on('broadcast', { event: 'game-state' }, (payload: any) => {
         try {
           const receivedGameState: GameState = payload.payload;
           setLatestGameState(receivedGameState);
@@ -162,7 +171,7 @@ export const useMultiplayer = (
           console.error('Error parsing game state:', err);
         }
       })
-      .on('broadcast', { event: 'player-input' }, (payload) => {
+      .on('broadcast', { event: 'player-input' }, (payload: any) => {
         try {
           const input: PlayerInput = payload.payload;
           setPendingInputs(prev => [...prev.slice(-49), input]);
@@ -174,7 +183,7 @@ export const useMultiplayer = (
           console.error('Error parsing player input:', err);
         }
       })
-      .subscribe((status) => {
+      .subscribe((status: string) => {
         if (status === 'SUBSCRIBED') {
           console.log('Reconnected successfully!');
           isRetryingRef.current = false;
@@ -322,16 +331,29 @@ export const useMultiplayer = (
 
     // Clean up existing channel
     if (channelRef.current) {
-      channelRef.current.unsubscribe();
+      try {
+        channelRef.current.unsubscribe();
+      } catch (e) {
+        console.warn('Error unsubscribing previous channel:', e);
+      }
       channelRef.current = null;
     }
 
-    const channel = supabase.channel(`room-${roomId}`);
-    channelRef.current = channel;
+    let channel: any;
+    try {
+      channel = supabase.channel(`room-${roomId}`);
+      channelRef.current = channel;
+    } catch (err) {
+      console.error('Failed to create Supabase channel:', err);
+      setError('Multiplayer disabled: Supabase not configured or unavailable');
+      setConnectionState('failed');
+      onConnectionChange?.('failed');
+      return;
+    }
 
     // Subscribe to player-move events
     channel
-      .on('broadcast', { event: 'player-move' }, (payload) => {
+      .on('broadcast', { event: 'player-move' }, (payload: any) => {
         try {
           const receivedState: PlayerState = payload.payload;
           setOpponentState(receivedState);
@@ -342,7 +364,7 @@ export const useMultiplayer = (
         }
       })
       // Subscribe to game-state events (authoritative state from host)
-      .on('broadcast', { event: 'game-state' }, (payload) => {
+      .on('broadcast', { event: 'game-state' }, (payload: any) => {
         try {
           const receivedGameState: GameState = payload.payload;
           setLatestGameState(receivedGameState);
@@ -358,7 +380,7 @@ export const useMultiplayer = (
         }
       })
       // Subscribe to player-input events
-      .on('broadcast', { event: 'player-input' }, (payload) => {
+      .on('broadcast', { event: 'player-input' }, (payload: any) => {
         try {
           const input: PlayerInput = payload.payload;
           setPendingInputs(prev => [...prev.slice(-49), input]);
@@ -370,7 +392,7 @@ export const useMultiplayer = (
           console.error('Error parsing player input:', err);
         }
       })
-      .subscribe((status) => {
+      .subscribe((status: string) => {
         if (status === 'SUBSCRIBED') {
           console.log('Subscribed to multiplayer channel');
           setConnectionState('connected');
@@ -390,7 +412,11 @@ export const useMultiplayer = (
 
     // Cleanup on unmount
     return () => {
-      channel.unsubscribe();
+      try {
+        if (channel) channel.unsubscribe();
+      } catch (e) {
+        console.warn('Error unsubscribing channel on cleanup:', e);
+      }
       if (animationFrameId.current) {
         cancelAnimationFrame(animationFrameId.current);
       }
@@ -468,7 +494,7 @@ export const useMultiplayer = (
           setPendingCount(pendingMoves.current.length);
         }
       })
-      .catch((err) => {
+      .catch((err: any) => {
         console.error('Error sending move:', err);
         setError('Failed to send move');
         const index = pendingMoves.current.findIndex(

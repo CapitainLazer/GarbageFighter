@@ -9,6 +9,7 @@ import {
   Keyboard,
 } from 'react-native';
 import { findMatch, cancelMatchmaking, MatchResult } from '../utils/matchmaking';
+import { v4 as uuidv4 } from 'uuid';
 import { supabase } from '../utils/supabase';
 
 interface RoomManagerProps {
@@ -50,32 +51,65 @@ export default function RoomManager({ onGameStart }: RoomManagerProps) {
 
     const channel = supabase.channel(`room-status-${roomId}`);
 
-    channel
-      .on('postgres_changes', {
-        event: 'UPDATE',
-        schema: 'public',
-        table: 'rooms',
-        filter: `id=eq.${roomId}`,
-      }, (payload: any) => {
-        // For host: detect when player2 joins
-        // For guest: we know we're player2, so we're already connected when we join
-        const newPlayer2Id = payload.new?.player2_id;
-        
-        if (isHost && newPlayer2Id) {
-          // Host detected that player2 joined
-          setRoomState('connected');
-        } else if (!isHost) {
-          // Guest is already connected when we successfully join
-          // This is a fallback in case we missed the state
-          setRoomState('connected');
-        }
-      })
-      .subscribe((status) => {
-        if (status === 'SUBSCRIBED' && !isHost) {
-          // For guests, immediately set connected since we just joined
-          setRoomState('connected');
-        }
-      });
+    channel.on('postgres_changes', {
+      event: 'UPDATE',
+      schema: 'public',
+      table: 'rooms',
+      filter: `id=eq.${roomId}`,
+    }, (payload: any) => {
+      // Debug log payload
+      console.log('RoomManager realtime payload:', payload);
+
+      // For host: detect when player2 joins
+      const newPlayer2Id = payload?.new?.player2_id;
+
+      if (isHost && newPlayer2Id) {
+        console.log('Host detected player2_id join:', newPlayer2Id);
+        setRoomState('connected');
+      } else if (!isHost) {
+        console.log('Guest fallback connected');
+        setRoomState('connected');
+      }
+    });
+
+    // Subscribe to the channel. The return value/behavior can vary across
+    // @supabase/supabase-js versions: some use callback-style `.subscribe(cb)`,
+    // others return a subscription object or a promise. Handle all cases.
+    try {
+      const subResult: any = channel.subscribe();
+      console.log('RoomManager subscribe result:', subResult);
+
+      // If subscribe returned a promise-like, handle its resolved value
+        if (subResult && typeof subResult.then === 'function') {
+        subResult.then((res: any) => {
+            console.log('RoomManager subscribe promise resolved:', res);
+          const s = typeof res === 'string' ? res : (res && (res.status || res.state));
+          if (s === 'SUBSCRIBED' && !isHost) setRoomState('connected');
+        }).catch((err: any) => {
+          console.warn('RoomManager subscribe promise error', err);
+        });
+      } else {
+        // Otherwise try to interpret the returned object/string
+        const s = typeof subResult === 'string' ? subResult : (subResult && (subResult.status || subResult.state));
+        console.log('RoomManager subscribe interpreted status:', s);
+        if (s === 'SUBSCRIBED' && !isHost) setRoomState('connected');
+      }
+    } catch (err) {
+      // Some client builds accept a callback to subscribe; try that as a fallback.
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (channel as any).subscribe((status: any) => {
+          try {
+            const s = typeof status === 'string' ? status : (status && (status.status || status.state));
+            if (s === 'SUBSCRIBED' && !isHost) setRoomState('connected');
+          } catch (e) {
+            console.warn('RoomManager subscribe callback handler error', e);
+          }
+        });
+      } catch (e) {
+        console.warn('RoomManager subscribe failed', e);
+      }
+    }
 
     subscriptionRef.current = channel;
 
@@ -112,8 +146,9 @@ export default function RoomManager({ onGameStart }: RoomManagerProps) {
       setErrorMessage('');
       Keyboard.dismiss();
 
-      const result: MatchResult = await findMatch();
-      
+      // Generate a fresh playerId for this guest instead of calling findMatch()
+      // (calling findMatch here could join a different available room accidentally)
+      const playerIdForJoin = uuidv4();
       // Verify room exists before trying to join
       const { data: room, error: roomError } = await supabase
         .from('rooms')
@@ -132,7 +167,7 @@ export default function RoomManager({ onGameStart }: RoomManagerProps) {
       // Update the room with player2_id
       const { error } = await supabase
         .from('rooms')
-        .update({ player2_id: result.playerId })
+        .update({ player2_id: playerIdForJoin })
         .eq('id', joinRoomId.trim());
 
       if (error) {
@@ -140,7 +175,7 @@ export default function RoomManager({ onGameStart }: RoomManagerProps) {
       }
 
       setRoomId(joinRoomId.trim());
-      setPlayerId(result.playerId);
+      setPlayerId(playerIdForJoin);
       setIsHost(false);
       
       // For guests, we're connected immediately after successful join

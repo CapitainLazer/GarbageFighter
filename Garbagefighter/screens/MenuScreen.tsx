@@ -149,6 +149,11 @@ export default function MenuScreen() {
     router.push('/multiplayer');
   }, [router]);
 
+  // Navigate to Friends list
+  const handleFriends = useCallback(() => {
+    router.push('/friendlist');
+  }, [router]);
+
   // Determine button variants
   const localVariant: ButtonVariant = 'primary';
   const onlineVariant: ButtonVariant = 'secondary';
@@ -265,6 +270,23 @@ export default function MenuScreen() {
               />
               <Text style={[styles.buttonSubtitle, { fontSize: subtitleFontSize - 2 }]}>
                 Multiplayer Battle
+              </Text>
+            </View>
+
+            {/* Friends Button */}
+            <View style={[styles.buttonWrapper, { marginTop: 12 }] }>
+              <ResponsiveButton
+                title="FRIENDS"
+                onPress={handleFriends}
+                variant="outline"
+                size="medium"
+                icon="👥"
+                accessibilityLabel="Open friends and chat"
+                accessibilityHint="Open your friends list and chat"
+                style={{ maxWidth: maxButtonWidth }}
+              />
+              <Text style={[styles.buttonSubtitle, { fontSize: subtitleFontSize - 2 }]}>
+                View friends & chat
               </Text>
             </View>
           </View>
