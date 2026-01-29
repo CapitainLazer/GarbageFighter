@@ -1,20 +1,46 @@
 image: node:20
 
+stages:
+  - install
+  - deploy_updates
+  - build_native
+
 variables:
   PROJECT_DIR: "Garbagefighter"
 
-stages:
-  - deploy
+cache:
+  paths:
+    - $PROJECT_DIR/node_modules/
 
-deploy_all:
-  stage: deploy
+# 1. Installation
+install:
+  stage: install
+  script:
+    - cd $PROJECT_DIR
+    - npm install
+  only:
+    - main
+    - cicd
+
+# 2. Mises à jour OTA (Over-The-Air) pour Supabase et le code
+# C'est ici que tu envoies tes modifs instantanément
+push_ota_update:
+  stage: deploy_updates
   script:
     - cd $PROJECT_DIR
     - npm install -g eas-cli
-    - npm install
-    # Étape A : Mise à jour OTA (Pas de flag --auto-submit ici !)
     - eas update --branch production --message "$CI_COMMIT_MESSAGE" --non-interactive
-    # Étape B : Build Android (Le flag est placé ICI, en ligne de commande)
-    - eas build --platform android --profile production --non-interactive --auto-submit
   only:
     - main
+
+# 3. Build complet de l'APK
+# On utilise le flag --auto-submit ICI, pas dans le eas.json
+build_android:
+  stage: build_native
+  script:
+    - cd $PROJECT_DIR
+    - npm install -g eas-cli
+    - eas build --platform android --profile production --non-interactive
+  only:
+    - main
+  when: manual
