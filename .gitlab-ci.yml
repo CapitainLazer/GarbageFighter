@@ -3,46 +3,50 @@ image: node:20
 stages:
   - install
   - deploy_update
-  - build_production
+  image: node:20
 
-variables:
-  PROJECT_DIR: "Garbagefighter" # Chemin vers ton application Expo
+  stages:
+    - install
+    - deploy_update
+    - build_production
 
-cache:
-  key: ${CI_COMMIT_REF_SLUG}
-  paths:
-    - $PROJECT_DIR/node_modules/
+  variables:
+    PROJECT_DIR: "Garbagefighter"
 
-# 1. Installation des dépendances
-install_dependencies:
-  stage: install
-  script:
-    - cd $PROJECT_DIR
-    - npm install
-  only:
-    - main
-    - cicd
+  cache:
+    key: ${CI_COMMIT_REF_SLUG}
+    paths:
+      - $PROJECT_DIR/node_modules/
 
-# 2. Mise à jour automatique (OTA Update)
-# Envoie le nouveau code JS/TS directement aux utilisateurs sans réinstaller l'app
-deploy_ota_update:
-  stage: deploy_update
-  script:
-    - cd $PROJECT_DIR
-    - npm install -g eas-cli
-    - eas update --branch production --message "$CI_COMMIT_MESSAGE" --non-interactive
-  only:
-    - main
-  environment: production
+  # 1. Installation des dépendances (avec éventuelles variables Supabase)
+  install_dependencies:
+    stage: install
+    script:
+      - cd $PROJECT_DIR
+      - npm install
+    only:
+      - main
+      - cicd
 
-# 3. Build complet de l'APK (Production)
-# Nécessaire uniquement pour les changements natifs (icônes, plugins, etc.)
-build_android:
-  stage: build_production
-  script:
-    - cd $PROJECT_DIR
-    - npm install -g eas-cli
-    - eas build --platform android --profile production --non-interactive --auto-submit
-  only:
-    - main
-  when: manual # Déclenchement manuel pour économiser tes crédits Expo
+  # 2. Mise à jour automatique (OTA)
+  # Envoie le code JS/TS directement aux joueurs sans réinstaller l'app
+  deploy_ota_update:
+    stage: deploy_update
+    script:
+      - cd $PROJECT_DIR
+      - npm install -g eas-cli
+      - eas update --branch production --message "$CI_COMMIT_MESSAGE" --non-interactive
+    only:
+      - main
+
+  # 3. Build complet (APK) (manuel)
+  # Nécessaire uniquement pour les changements natifs (icônes, plugins, etc.)
+  build_android:
+    stage: build_production
+    script:
+      - cd $PROJECT_DIR
+      - npm install -g eas-cli
+      - eas build --platform android --profile production --non-interactive --auto-submit
+    only:
+      - main
+    when: manual
