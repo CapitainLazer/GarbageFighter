@@ -13,7 +13,7 @@ export interface GameState {
   player1: PlayerState;
   player2: PlayerState;
   gameOver: boolean;
-  winner: 1 | 2 | null;
+  winner: 1 | 2 | number | null;
 }
 
 export type AttackType = 'light' | 'heavy';

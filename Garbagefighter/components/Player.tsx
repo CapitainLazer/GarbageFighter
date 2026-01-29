@@ -13,6 +13,9 @@ export default function Player({ player, playerNumber, isBot }: PlayerProps) {
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const shakeAnim = useRef(new Animated.Value(0)).current;
   const bounceAnim = useRef(new Animated.Value(0)).current;
+  const particleAnim1 = useRef(new Animated.Value(0)).current;
+  const particleAnim2 = useRef(new Animated.Value(0)).current;
+  const particleAnim3 = useRef(new Animated.Value(0)).current;
 
   // Animation flash + shake quand touché
   useEffect(() => {
@@ -139,6 +142,82 @@ export default function Player({ player, playerNumber, isBot }: PlayerProps) {
             ]}
           >
             <Text style={styles.attackIcon}>💥</Text>
+            {/* Particle effects */}
+            <Animated.View
+              style={[
+                styles.particle,
+                styles.particle1,
+                {
+                  opacity: particleAnim1,
+                  transform: [
+                    {
+                      translateX: particleAnim1.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0, player.facingRight ? 30 : -30],
+                      }),
+                    },
+                    {
+                      translateY: particleAnim1.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0, -20],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            >
+              <Text style={styles.particleText}>✨</Text>
+            </Animated.View>
+            <Animated.View
+              style={[
+                styles.particle,
+                styles.particle2,
+                {
+                  opacity: particleAnim2,
+                  transform: [
+                    {
+                      translateX: particleAnim2.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0, player.facingRight ? 25 : -25],
+                      }),
+                    },
+                    {
+                      translateY: particleAnim2.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0, -15],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            >
+              <Text style={styles.particleText}>💫</Text>
+            </Animated.View>
+            <Animated.View
+              style={[
+                styles.particle,
+                styles.particle3,
+                {
+                  opacity: particleAnim3,
+                  transform: [
+                    {
+                      translateX: particleAnim3.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0, player.facingRight ? 20 : -20],
+                      }),
+                    },
+                    {
+                      translateY: particleAnim3.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0, -25],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            >
+              <Text style={styles.particleText}>⚡</Text>
+            </Animated.View>
           </View>
         )}
       </View>

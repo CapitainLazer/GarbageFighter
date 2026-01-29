@@ -1,0 +1,524 @@
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  TextInput,
+  ActivityIndicator,
+  Keyboard,
+} from 'react-native';
+import { findMatch, cancelMatchmaking, MatchResult } from '../utils/matchmaking';
+import { supabase } from '../utils/supabase';
+
+interface RoomManagerProps {
+  onGameStart: (roomId: string, isHost: boolean) => void;
+}
+
+type RoomState = 'idle' | 'creating' | 'joining' | 'waiting' | 'connected' | 'error';
+
+export default function RoomManager({ onGameStart }: RoomManagerProps) {
+  const [roomState, setRoomState] = useState<RoomState>('idle');
+  const [roomId, setRoomId] = useState<string>('');
+  const [joinRoomId, setJoinRoomId] = useState<string>('');
+  const [errorMessage, setErrorMessage] = useState<string>('');
+  const [playerId, setPlayerId] = useState<string>('');
+  const [isHost, setIsHost] = useState<boolean>(false);
+
+  // Refs for cleanup and subscription management
+  const subscriptionRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+
+  // Cleanup subscription on unmount or state change
+  useEffect(() => {
+    return () => {
+      if (subscriptionRef.current) {
+        subscriptionRef.current.unsubscribe();
+      }
+    };
+  }, []);
+
+  // Subscribe to room updates to detect when opponent connects
+  useEffect(() => {
+    if (!roomId || roomState !== 'waiting') {
+      return;
+    }
+
+    // Unsubscribe from any existing channel
+    if (subscriptionRef.current) {
+      subscriptionRef.current.unsubscribe();
+    }
+
+    const channel = supabase.channel(`room-status-${roomId}`);
+
+    channel
+      .on('postgres_changes', {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'rooms',
+        filter: `id=eq.${roomId}`,
+      }, (payload: any) => {
+        // For host: detect when player2 joins
+        // For guest: we know we're player2, so we're already connected when we join
+        const newPlayer2Id = payload.new?.player2_id;
+        
+        if (isHost && newPlayer2Id) {
+          // Host detected that player2 joined
+          setRoomState('connected');
+        } else if (!isHost) {
+          // Guest is already connected when we successfully join
+          // This is a fallback in case we missed the state
+          setRoomState('connected');
+        }
+      })
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED' && !isHost) {
+          // For guests, immediately set connected since we just joined
+          setRoomState('connected');
+        }
+      });
+
+    subscriptionRef.current = channel;
+
+    return () => {
+      channel.unsubscribe();
+    };
+  }, [roomId, roomState, isHost]);
+
+  const handleCreateRoom = async () => {
+    try {
+      setRoomState('creating');
+      setErrorMessage('');
+      Keyboard.dismiss();
+
+      const result: MatchResult = await findMatch();
+      setRoomId(result.roomId);
+      setPlayerId(result.playerId);
+      setIsHost(true);
+      setRoomState('waiting');
+    } catch (error) {
+      setRoomState('error');
+      setErrorMessage(error instanceof Error ? error.message : 'Failed to create room');
+    }
+  };
+
+  const handleJoinRoom = async () => {
+    try {
+      if (!joinRoomId.trim()) {
+        setErrorMessage('Please enter a room ID');
+        return;
+      }
+
+      setRoomState('joining');
+      setErrorMessage('');
+      Keyboard.dismiss();
+
+      const result: MatchResult = await findMatch();
+      
+      // Verify room exists before trying to join
+      const { data: room, error: roomError } = await supabase
+        .from('rooms')
+        .select('id, player2_id')
+        .eq('id', joinRoomId.trim())
+        .single();
+
+      if (roomError || !room) {
+        throw new Error('Room not found');
+      }
+
+      if (room.player2_id) {
+        throw new Error('Room is full');
+      }
+
+      // Update the room with player2_id
+      const { error } = await supabase
+        .from('rooms')
+        .update({ player2_id: result.playerId })
+        .eq('id', joinRoomId.trim());
+
+      if (error) {
+        throw new Error('Failed to join room');
+      }
+
+      setRoomId(joinRoomId.trim());
+      setPlayerId(result.playerId);
+      setIsHost(false);
+      
+      // For guests, we're connected immediately after successful join
+      setRoomState('connected');
+    } catch (error) {
+      setRoomState('error');
+      setErrorMessage(error instanceof Error ? error.message : 'Failed to join room');
+    }
+  };
+
+  const handleCancel = async () => {
+    try {
+      if (roomId && playerId) {
+        await cancelMatchmaking(roomId, playerId);
+      }
+    } catch (error) {
+      console.error('Error cancelling matchmaking:', error);
+    }
+    
+    // Unsubscribe from channel
+    if (subscriptionRef.current) {
+      subscriptionRef.current.unsubscribe();
+      subscriptionRef.current = null;
+    }
+    
+    setRoomId('');
+    setJoinRoomId('');
+    setPlayerId('');
+    setIsHost(false);
+    setRoomState('idle');
+    setErrorMessage('');
+  };
+
+  const handleStartGame = () => {
+    onGameStart(roomId, isHost);
+  };
+
+  const renderIdleState = () => {
+    return (
+      <View style={styles.buttonContainer}>
+        <Text style={styles.title}>Multiplayer</Text>
+        
+        <Pressable
+          style={({ pressed }) => [
+            styles.createButton,
+            pressed && styles.buttonPressed,
+          ]}
+          onPress={handleCreateRoom}
+          accessibilityLabel="Create a new room"
+          accessibilityRole="button"
+        >
+          <Text style={styles.buttonText}>Create Room</Text>
+        </Pressable>
+
+        <Text style={styles.orText}>- OR -</Text>
+
+        <View style={styles.joinContainer}>
+          <TextInput
+            style={styles.input}
+            placeholder="Enter Room ID"
+            placeholderTextColor="#888"
+            value={joinRoomId}
+            onChangeText={setJoinRoomId}
+            autoCapitalize="none"
+            maxLength={36}
+            accessibilityLabel="Room ID input"
+          />
+          <Pressable
+            style={({ pressed }) => [
+              styles.joinButton,
+              pressed && styles.buttonPressed,
+              !joinRoomId.trim() && styles.buttonDisabled,
+            ]}
+            onPress={handleJoinRoom}
+            disabled={!joinRoomId.trim()}
+            accessibilityLabel="Join room with entered ID"
+            accessibilityRole="button"
+          >
+            <Text style={styles.buttonText}>Join Room</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  };
+
+  const renderWaitingState = () => {
+    return (
+      <View style={styles.statusContainer}>
+        <ActivityIndicator size="large" color="#FFD700" />
+        <Text style={styles.waitingText}>Waiting for opponent...</Text>
+        <Text style={styles.roomIdText}>Room ID: {roomId}</Text>
+        <Text style={styles.hintText}>Share this ID with your friend</Text>
+        <Pressable
+          style={({ pressed }) => [
+            styles.cancelButton,
+            pressed && styles.buttonPressed,
+          ]}
+          onPress={handleCancel}
+          accessibilityLabel="Cancel and return to menu"
+          accessibilityRole="button"
+        >
+          <Text style={styles.cancelButtonText}>Cancel</Text>
+        </Pressable>
+      </View>
+    );
+  };
+
+  const renderConnectedState = () => {
+    return (
+      <View style={styles.statusContainer}>
+        <Text style={styles.connectedText}>Connected!</Text>
+        <Text style={styles.roomIdText}>Room ID: {roomId}</Text>
+        <Text style={styles.readyText}>
+          {isHost ? 'Opponent has joined!' : 'You have joined the room!'}
+        </Text>
+        <Text style={styles.roleText}>
+          {isHost ? 'You are the HOST' : 'You are a GUEST'}
+        </Text>
+        <Pressable
+          style={({ pressed }) => [
+            styles.startButton,
+            pressed && styles.buttonPressed,
+          ]}
+          onPress={handleStartGame}
+          accessibilityLabel="Start the game"
+          accessibilityRole="button"
+        >
+          <Text style={styles.startButtonText}>Start Game</Text>
+        </Pressable>
+        <Pressable
+          style={({ pressed }) => [
+            styles.cancelButton,
+            pressed && styles.buttonPressed,
+          ]}
+          onPress={handleCancel}
+          accessibilityLabel="Leave the room"
+          accessibilityRole="button"
+        >
+          <Text style={styles.cancelButtonText}>Leave Room</Text>
+        </Pressable>
+      </View>
+    );
+  };
+
+  const renderLoadingState = () => {
+    return (
+      <View style={styles.statusContainer}>
+        <ActivityIndicator size="large" color="#FFF" />
+        <Text style={styles.loadingText}>
+          {roomState === 'creating' ? 'Creating room...' : 'Joining room...'}
+        </Text>
+      </View>
+    );
+  };
+
+  const renderErrorState = () => {
+    return (
+      <View style={styles.statusContainer}>
+        <Text style={styles.errorText}>{errorMessage}</Text>
+        <Pressable
+          style={({ pressed }) => [
+            styles.retryButton,
+            pressed && styles.buttonPressed,
+          ]}
+          onPress={() => setRoomState('idle')}
+          accessibilityLabel="Try again"
+          accessibilityRole="button"
+        >
+          <Text style={styles.retryButtonText}>Try Again</Text>
+        </Pressable>
+      </View>
+    );
+  };
+
+  return (
+    <View style={styles.container}>
+      {roomState === 'idle' && renderIdleState()}
+      {(roomState === 'creating' || roomState === 'joining') && renderLoadingState()}
+      {roomState === 'waiting' && renderWaitingState()}
+      {roomState === 'connected' && renderConnectedState()}
+      {roomState === 'error' && renderErrorState()}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#1a1a2e',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    color: '#FFD700',
+    marginBottom: 40,
+    textAlign: 'center',
+  },
+  buttonContainer: {
+    width: '100%',
+    alignItems: 'center',
+  },
+  createButton: {
+    backgroundColor: '#27AE60',
+    paddingHorizontal: 40,
+    paddingVertical: 16,
+    borderRadius: 50,
+    borderWidth: 4,
+    borderColor: '#229954',
+    width: '80%',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    elevation: 6,
+  },
+  joinContainer: {
+    width: '80%',
+    alignItems: 'center',
+  },
+  joinButton: {
+    backgroundColor: '#3498DB',
+    paddingHorizontal: 40,
+    paddingVertical: 16,
+    borderRadius: 50,
+    borderWidth: 4,
+    borderColor: '#2980B9',
+    width: '100%',
+    alignItems: 'center',
+    marginTop: 15,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    elevation: 6,
+  },
+  buttonDisabled: {
+    opacity: 0.5,
+  },
+  buttonPressed: {
+    opacity: 0.8,
+    transform: [{ scale: 0.95 }],
+  },
+  buttonText: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#FFF',
+  },
+  orText: {
+    fontSize: 16,
+    color: '#888',
+    marginVertical: 20,
+  },
+  input: {
+    backgroundColor: '#16213e',
+    borderWidth: 2,
+    borderColor: '#0f3460',
+    borderRadius: 25,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    fontSize: 16,
+    color: '#FFF',
+    width: '100%',
+    textAlign: 'center',
+    marginBottom: 15,
+  },
+  statusContainer: {
+    alignItems: 'center',
+    width: '100%',
+  },
+  waitingText: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: '#FFD700',
+    marginTop: 20,
+    textAlign: 'center',
+  },
+  connectedText: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    color: '#27AE60',
+    marginBottom: 15,
+  },
+  roomIdText: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#FFF',
+    backgroundColor: '#0f3460',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 10,
+    marginTop: 15,
+  },
+  hintText: {
+    fontSize: 14,
+    color: '#888',
+    marginTop: 10,
+    textAlign: 'center',
+  },
+  readyText: {
+    fontSize: 18,
+    color: '#FFF',
+    marginTop: 10,
+    textAlign: 'center',
+  },
+  roleText: {
+    fontSize: 14,
+    color: '#F39C12',
+    marginTop: 5,
+    fontWeight: '600',
+  },
+  loadingText: {
+    fontSize: 18,
+    color: '#FFF',
+    marginTop: 20,
+  },
+  errorText: {
+    fontSize: 18,
+    color: '#FF6B6B',
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+  startButton: {
+    backgroundColor: '#27AE60',
+    paddingHorizontal: 50,
+    paddingVertical: 18,
+    borderRadius: 50,
+    borderWidth: 4,
+    borderColor: '#229954',
+    marginTop: 20,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    elevation: 6,
+  },
+  startButtonText: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: '#FFF',
+  },
+  cancelButton: {
+    backgroundColor: '#E74C3C',
+    paddingHorizontal: 30,
+    paddingVertical: 12,
+    borderRadius: 50,
+    borderWidth: 3,
+    borderColor: '#C0392B',
+    marginTop: 15,
+    alignItems: 'center',
+  },
+  cancelButtonText: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#FFF',
+  },
+  retryButton: {
+    backgroundColor: '#3498DB',
+    paddingHorizontal: 40,
+    paddingVertical: 14,
+    borderRadius: 50,
+    borderWidth: 4,
+    borderColor: '#2980B9',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    elevation: 6,
+  },
+  retryButtonText: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#FFF',
+  },
+});
+

@@ -65,6 +65,27 @@ export default function PlayerControls({
     }).start();
   }, [disabled, scaleAnim]);
 
+  // Enhanced press animation
+  const handlePressIn = useCallback((buttonType: string) => {
+    const anim = buttonType === 'dpad' ? scaleAnim : scaleAnim;
+    Animated.spring(anim, {
+      toValue: 0.85,
+      friction: 3,
+      tension: 100,
+      useNativeDriver: true,
+    }).start();
+  }, [scaleAnim]);
+
+  const handlePressOut = useCallback((buttonType: string) => {
+    const anim = buttonType === 'dpad' ? scaleAnim : scaleAnim;
+    Animated.spring(anim, {
+      toValue: disabled ? 0.95 : 1,
+      friction: 3,
+      tension: 100,
+      useNativeDriver: true,
+    }).start();
+  }, [disabled, scaleAnim]);
+
   const handleLeftPressIn = useCallback(() => {
     if (!disabled) leftPressedRef.current = true;
   }, [disabled]);
@@ -133,8 +154,13 @@ export default function PlayerControls({
               pressed && styles.buttonPressed,
               disabled && styles.disabled,
             ]}
+            onPressIn={() => handlePressIn('action')}
+            onPressOut={() => handlePressOut('action')}
             onPress={onLightAttack}
             disabled={disabled}
+            accessibilityLabel={`Light attack for ${isLeftSide ? 'Player 1' : 'Player 2'}`}
+            accessibilityHint="Perform a quick light attack"
+            accessibilityRole="button"
           >
             <Text style={styles.actionEmoji}>👊</Text>
           </Pressable>
@@ -145,8 +171,13 @@ export default function PlayerControls({
               pressed && styles.buttonPressed,
               disabled && styles.disabled,
             ]}
+            onPressIn={() => handlePressIn('action')}
+            onPressOut={() => handlePressOut('action')}
             onPress={onHeavyAttack}
             disabled={disabled}
+            accessibilityLabel={`Heavy attack for ${isLeftSide ? 'Player 1' : 'Player 2'}`}
+            accessibilityHint="Perform a powerful heavy attack"
+            accessibilityRole="button"
           >
             <Text style={styles.actionEmoji}>💪</Text>
           </Pressable>
@@ -158,8 +189,14 @@ export default function PlayerControls({
             pressed && styles.parryActive,
             disabled && styles.disabled,
           ]}
-          onPressIn={onParryStart}
-          onPressOut={onParryEnd}
+          onPressIn={() => {
+            handlePressIn('parry');
+            onParryStart();
+          }}
+          onPressOut={() => {
+            handlePressOut('parry');
+            onParryEnd();
+          }}
           disabled={disabled}
         >
           <Text style={styles.actionEmoji}>🛡️</Text>

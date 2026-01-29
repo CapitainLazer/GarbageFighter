@@ -10,6 +10,9 @@
     "platforms": [
       "ios",
       "android"
-    ]
+    ],
+    "updates": {
+      "enabled": false
+    }
   }
 }
