@@ -1,48 +1,20 @@
 image: node:20
 
-stages:
-  - install
-  - deploy_updates
-  - deploy_build
-
 variables:
-  PROJECT_DIR: "Garbagefighter" # Le dossier où se trouve ton code
+  PROJECT_DIR: "Garbagefighter"
 
-# Cache pour gagner du temps sur les installations
-cache:
-  key: ${CI_COMMIT_REF_SLUG}
-  paths:
-    - $PROJECT_DIR/node_modules/
+stages:
+  - deploy
 
-# Job 1 : Installation des dépendances
-install:
-  stage: install
+deploy_all:
+  stage: deploy
   script:
     - cd $PROJECT_DIR
+    - npm install -g eas-cli
     - npm install
-  only:
-    - main
-    - cicd
-
-# Job 2 : Mise à jour automatique (OTA Update)
-# Cela permet aux joueurs de recevoir tes modifs instantanément
-push_update:
-  stage: deploy_updates
-  script:
-    - cd $PROJECT_DIR
-    - npm install -g eas-cli
+    # Étape A : Mise à jour OTA (Pas de flag --auto-submit ici !)
     - eas update --branch production --message "$CI_COMMIT_MESSAGE" --non-interactive
-  only:
-    - main # On ne met à jour la prod que depuis la branche principale
-
-# Job 3 : Compilation de l'APK (Build complet)
-# À ne lancer que si tu modifies les icônes, splash screen ou plugins natifs
-build_android:
-  stage: deploy_build
-  script:
-    - cd $PROJECT_DIR
-    - npm install -g eas-cli
+    # Étape B : Build Android (Le flag est placé ICI, en ligne de commande)
     - eas build --platform android --profile production --non-interactive --auto-submit
   only:
     - main
-  when: manual # On le laisse en manuel pour économiser tes crédits Expo
