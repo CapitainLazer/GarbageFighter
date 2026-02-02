@@ -4,10 +4,12 @@
 node_modules/
 
 # Expo / project
+.expo/
 Garbagefighter/.expo/
 Garbagefighter/dist/
 Garbagefighter/web-build/
 Garbagefighter/expo-env.d.ts
+Garbagefighter/coverage/
 
 # Native
 .kotlin/

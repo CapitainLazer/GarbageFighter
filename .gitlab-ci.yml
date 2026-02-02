@@ -2,11 +2,13 @@ image: node:20
 
 stages:
   - install
+  - test
   - deploy_update
   - build_production
+  - release
 
 variables:
-  PROJECT_DIR: "Garbagefighter" # Chemin vers ton application Expo
+  PROJECT_DIR: "Garbagefighter"
 
 cache:
   key: ${CI_COMMIT_REF_SLUG}
@@ -18,15 +20,32 @@ install_dependencies:
   stage: install
   script:
     - cd $PROJECT_DIR
-    - npm install
+    - npm ci --prefer-offline
+  artifacts:
+    paths:
+      - $PROJECT_DIR/node_modules/
+    expire_in: 1 hour
   only:
     - main
     - cicd
 
-# 2. Mise à jour automatique (OTA Update)
-# Envoie le nouveau code JS/TS directement aux utilisateurs sans réinstaller l'app
+# 2. Tests automatiques
+run_tests:
+  stage: test
+  needs:
+    - install_dependencies
+  script:
+    - cd $PROJECT_DIR
+    - npm test -- --watchAll=false
+  only:
+    - main
+    - cicd
+
+# 3. Mise à jour automatique (OTA Update)
 deploy_ota_update:
   stage: deploy_update
+  needs:
+    - run_tests
   script:
     - cd $PROJECT_DIR
     - npm install -g eas-cli
@@ -35,14 +54,62 @@ deploy_ota_update:
     - main
   environment: production
 
-# 3. Build complet de l'APK (Production)
-# Nécessaire uniquement pour les changements natifs (icônes, plugins, etc.)
+# 4. Build complet de l'APK (Production)
 build_android:
   stage: build_production
+  needs:
+    - run_tests
   script:
     - cd $PROJECT_DIR
     - npm install -g eas-cli
-    - eas build --platform android --profile production --non-interactive 
+    - eas build --platform android --profile production --non-interactive --wait
+    - eas build:list --limit=1 --json --non-interactive > build-info.json
+    - cat build-info.json
+  artifacts:
+    paths:
+      - $PROJECT_DIR/build-info.json
+    expire_in: 1 week
   only:
     - main
-  when: manual # Déclenchement manuel pour économiser tes crédits Expo
+  when: manual
+  environment: production
+
+# 5. Création de la release GitLab avec APK
+create_release:
+  stage: release
+  needs:
+    - build_android
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  script:
+    - cd $PROJECT_DIR
+    - |
+      # Récupérer l'URL de l'APK depuis les infos du build
+      APK_URL=$(cat build-info.json | grep -oP '"url":"https://[^"]*\.apk"' | cut -d'"' -f4)
+      echo "APK URL: $APK_URL"
+      
+      # Télécharger l'APK
+      wget -q "$APK_URL" -O garbagefighter.apk
+      
+      # Extraire la version depuis app.config.js
+      VERSION=$(grep -oP "version:\s*['\"]([^'\"]+)" app.config.js | cut -d"'" -f2)
+      echo "Version: $VERSION"
+  release:
+    tag_name: "v$VERSION-build$CI_PIPELINE_ID"
+    description: |
+      🎮 **Garbage Fighter v$VERSION**
+      
+      **Nouveautés :**
+      $CI_COMMIT_MESSAGE
+      
+      **Build:** #$CI_PIPELINE_ID
+      **Commit:** $CI_COMMIT_SHORT_SHA
+      
+      📱 Téléchargez et installez l'APK ci-dessous
+    assets:
+      links:
+        - name: "garbagefighter-v$VERSION.apk"
+          url: "$APK_URL"
+          link_type: "package"
+  only:
+    - main
+  when: manual
