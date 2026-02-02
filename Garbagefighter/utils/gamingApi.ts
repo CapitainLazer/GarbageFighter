@@ -76,10 +76,14 @@ class GamingAPI {
     }
 
     const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
       'X-API-Key': GAMING_API_KEY,
       ...(options.headers as Record<string, string>),
     };
+
+    // Ajouter Content-Type seulement si non spécifié
+    if (!headers['Content-Type']) {
+      headers['Content-Type'] = 'application/json';
+    }
 
     if (this.token) {
       headers['Authorization'] = `Bearer ${this.token}`;
