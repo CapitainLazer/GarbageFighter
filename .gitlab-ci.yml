@@ -48,6 +48,12 @@ deploy_ota_update:
     - run_tests
   script:
     - cd $PROJECT_DIR
+    # Exporter les variables d'environnement depuis GitLab CI/CD
+    - export EXPO_TOKEN="${EXPO_TOKEN}"
+    - export GAMING_API_KEY="${GAMING_API_KEY}"
+    - export GAMING_API_URL="${GAMING_API_URL:-https://mobile-hackathon.aubin-riout.fr}"
+    - export SUPABASE_URL="${SUPABASE_URL}"
+    - export SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY}"
     - npm install -g eas-cli
     - eas update --branch production --message "$CI_COMMIT_MESSAGE" --non-interactive
   only:
@@ -61,6 +67,12 @@ build_android:
     - run_tests
   script:
     - cd $PROJECT_DIR
+    # Exporter les variables d'environnement depuis GitLab CI/CD
+    - export EXPO_TOKEN="${EXPO_TOKEN}"
+    - export GAMING_API_KEY="${GAMING_API_KEY}"
+    - export GAMING_API_URL="${GAMING_API_URL:-https://mobile-hackathon.aubin-riout.fr}"
+    - export SUPABASE_URL="${SUPABASE_URL}"
+    - export SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY}"
     - npm install -g eas-cli
     - eas build --platform android --profile production --non-interactive --wait
     - eas build:list --limit=1 --json --non-interactive > build-info.json

@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 
 // Configuration de l'API Gaming
 const GAMING_API_URL = Constants.expoConfig?.extra?.gamingApiUrl || 'https://mobile-hackathon.aubin-riout.fr';
-const GAMING_API_KEY = Constants.expoConfig?.extra?.gamingApiKey || 'gapi_UqDbiyMCh1op2OtOHGLOcBanhYZs1mL4';
+const GAMING_API_KEY = Constants.expoConfig?.extra?.gamingApiKey || '';
 const GAME_ID = 'garbagefighter';
 
 // Types
