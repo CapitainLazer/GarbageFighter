@@ -286,10 +286,13 @@ export default function StatsScreen() {
   const cardPadding = IS_PHONE ? 16 : 24;
   const maxWidth = IS_TABLET ? 600 : SCREEN_WIDTH - 32;
 
-  // card style: make square tiles and equal size, fit four across when possible
-  const cardWrapperStyle: ViewStyle = IS_TABLET
-    ? { width: Math.floor((maxWidth - 32) / 4), aspectRatio: 1, margin: 8 }
-    : { width: '23%', aspectRatio: 1, margin: 8 } as ViewStyle;
+  // card style: 4 cards on same line, responsive
+  const cardWrapperStyle: ViewStyle = {
+    flex: 1,
+    aspectRatio: 1,
+    marginHorizontal: IS_PHONE ? 4 : 8,
+    minWidth: IS_PHONE ? 70 : 100,
+  } as ViewStyle;
 
   return (
     <SafeAreaView style={styles.container}>
@@ -313,45 +316,46 @@ export default function StatsScreen() {
           <Text style={styles.headerSubtitle}>Track your garbage fighting journey!</Text>
         </View>
 
-        {/* Main Stats Grid */}
-        <View style={[styles.statsGrid, { paddingHorizontal: cardPadding }]}>
+        {/* Main Stats Grid - 4 cards on SAME LINE */}
+        <View style={[styles.statsRow, { paddingHorizontal: cardPadding }]}>
           {/* Total Matches */}
-          <View style={[styles.statCardWrapper, cardWrapperStyle]}>
+          <View style={cardWrapperStyle}>
             <StatCard
-              title="Total Matches"
+              title="Matches"
               value={stats.totalMatches.toString()}
-              subtitle={`${stats.wins}W - ${stats.losses}L`}
+              subtitle={`${stats.wins}W-${stats.losses}L`}
               icon="🎮"
               gradient={['#3498DB', '#2980B9'] as const}
             />
           </View>
 
           {/* Best Streak */}
-          <View style={[styles.statCardWrapper, cardWrapperStyle]}>
+          <View style={cardWrapperStyle}>
             <StatCard
-              title="Best Streak"
+              title="Streak"
               value={stats.bestStreak.toString()}
-              subtitle="consecutive wins"
+              subtitle="best"
               icon="🔥"
               gradient={['#F39C12', '#E67E22'] as const}
             />
           </View>
 
-          {/* Favorite Move */}
-          <View style={[styles.statCardWrapper, cardWrapperStyle]}>
+          {/* Win Rate */}
+          <View style={cardWrapperStyle}>
             <StatCard
-              title="Favorite Move"
-              value={stats.favoriteMove}
-              icon="👊"
-              gradient={['#E74C3C', '#C0392B'] as const}
+              title="Win Rate"
+              value={`${winRate}%`}
+              icon="🏆"
+              gradient={['#27AE60', '#229954'] as const}
             />
           </View>
 
           {/* Play Time */}
-          <View style={[styles.statCardWrapper, cardWrapperStyle]}>
+          <View style={cardWrapperStyle}>
             <StatCard
-              title="Total Play Time"
-              value={`${Math.floor(stats.totalPlayTimeMinutes / 60)}h ${stats.totalPlayTimeMinutes % 60}m`}
+              title="Time"
+              value={`${Math.floor(stats.totalPlayTimeMinutes / 60)}h`}
+              subtitle={`${stats.totalPlayTimeMinutes % 60}m`}
               icon="⏱️"
               gradient={['#9B59B6', '#8E44AD'] as const}
             />
@@ -390,10 +394,46 @@ export default function StatsScreen() {
               description="Win 10 matches total."
             />
             <AchievementBadge
+              icon="�"
+              title="50 Wins"
+              earned={stats.wins >= 50}
+              description="Win 50 matches - you're a legend!"
+            />
+            <AchievementBadge
+              icon="🔥"
+              title="Hot Streak"
+              earned={stats.bestStreak >= 5}
+              description="Win 5 matches in a row!"
+            />
+            <AchievementBadge
+              icon="🚀"
+              title="Unbeatable"
+              earned={stats.bestStreak >= 10}
+              description="Win 10 matches in a row - unstoppable!"
+            />
+            <AchievementBadge
+              icon="🛡️"
+              title="Parry Novice"
+              earned={stats.attackDistribution.parry >= 10}
+              description="Parry 10 times in total."
+            />
+            <AchievementBadge
               icon="🛡️"
               title="Parry Master"
-              earned={stats.attackDistribution.parry >= 20}
-              description="Parry 20 times in total."
+              earned={stats.attackDistribution.parry >= 50}
+              description="Parry 50 times - defense expert!"
+            />
+            <AchievementBadge
+              icon="👊"
+              title="Brawler"
+              earned={stats.attackDistribution.light >= 50}
+              description="Throw 50 light attacks!"
+            />
+            <AchievementBadge
+              icon="💥"
+              title="Heavy Hitter"
+              earned={stats.attackDistribution.heavy >= 30}
+              description="Land 30 heavy attacks!"
             />
             <AchievementBadge
               icon="⚡"
@@ -401,6 +441,30 @@ export default function StatsScreen() {
               earned={stats.totalMatches >= 20}
               description="Play 20 matches."
             />
+            <AchievementBadge
+              icon="🎯"
+              title="Dedicated"
+              earned={stats.totalMatches >= 50}
+              description="Play 50 matches total!"
+            />
+            <AchievementBadge
+              icon="⏰"
+              title="Time Invested"
+              earned={stats.totalPlayTimeMinutes >= 60}
+              description="Play for at least 1 hour total!"
+            />
+            <AchievementBadge
+              icon="🏅"
+              title="Champion"
+              earned={winRate >= 70 && stats.totalMatches >= 10}
+              description="Maintain 70%+ win rate with 10+ matches!"
+       Row: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  stats     />
           </ScrollView>
         </View>
 
@@ -424,24 +488,26 @@ export default function StatsScreen() {
         <View style={styles.bottomSpacing} />
       </ScrollView>
     </SafeAreaView>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#0F0F1E',
+  );IS_PHONE ? 24 : 32,
+    marginBottom: IS_PHONE ? 4 : 8,
   },
-  background: {
-    ...StyleSheet.absoluteFillObject,
+  statCardValue: {
+    fontSize: IS_PHONE ? 20 : 28,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    marginBottom: 2,
   },
-  scrollContent: {
-    flexGrow: 1,
-    paddingTop: 20,
+  statCardTitle: {
+    fontSize: IS_PHONE ? 10 : 13,
+    color: 'rgba(255,255,255,0.8)',
+    fontWeight: '600',
+    textAlign: 'center',
   },
-  header: {
-    alignItems: 'center',
-    paddingHorizontal: 20,
+  statCardSubtitle: {
+    fontSize: IS_PHONE ? 9 : 11,
+    color: 'rgba(255,255,255,0.6)',
+    marginTop: 2,
+    textAlign: 'center'ontal: 20,
     marginBottom: 24,
   },
   headerTitle: {

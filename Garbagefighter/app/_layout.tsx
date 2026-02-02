@@ -12,7 +12,8 @@ import { useUpdateChecker } from '@/hooks/useUpdateChecker'; // ← AJOUTER
 SplashScreen.preventAutoHideAsync();
 
 export const unstable_settings = {
-  anchor: '(tabs)',
+  // Start at home tab by default
+  initialRouteName: '(tabs)',
 };
 
 export default function RootLayout() {
@@ -33,8 +34,16 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
+      <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen 
+          name="lobby" 
+          options={{ 
+            headerShown: false,
+            presentation: 'card',
+            animation: 'slide_from_right'
+          }} 
+        />
         <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
         <Stack.Screen name="+not-found" options={{ headerShown: false }} />
       </Stack>

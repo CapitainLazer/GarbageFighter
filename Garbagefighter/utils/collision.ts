@@ -1,8 +1,8 @@
 import { PlayerState, AttackType } from '../types/game.types';
 
 export const ATTACK_CONFIGS = {
-  light: { damage: 1, range: 80, cooldown: 1000 },
-  heavy: { damage: 2, range: 100, cooldown: 5000 },
+  light: { damage: 1, range: 80, cooldown: 1500 },  // Changed from 1000ms to 1500ms
+  heavy: { damage: 2, range: 100, cooldown: 5000 }, // Changed from 5000ms (already 5s)
 };
 
 export const calculateDistance = (p1: PlayerState, p2: PlayerState): number => {

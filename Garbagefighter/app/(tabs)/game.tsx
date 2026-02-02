@@ -32,7 +32,7 @@ import * as Haptics from 'expo-haptics';
 import Player from '../../components/Player';
 import Controls from '../../components/Controls';
 import PlayerControls from '../../components/PlayerControls';
-import { useBot } from '../../hooks/useBot';
+import { useBot, BotDifficulty } from '../../hooks/useBot';
 import { useMultiplayer, PlayerInput } from '../../hooks/useMultiplayer';
 import { GameState, PlayerState, AttackType } from '../../types/game.types';
 import { ATTACK_CONFIGS, canAttack } from '../../utils/collision';
@@ -270,6 +270,10 @@ export default function GameScreen() {
   const [winner, setWinner] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
+  
+  // Bot difficulty state
+  const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>('normal');
+  const [showDifficultyModal, setShowDifficultyModal] = useState(false);
 
   // Initialize mode and roomId from params
   useEffect(() => {
@@ -591,6 +595,7 @@ export default function GameScreen() {
     onParryEnd: () => handleParryEnd('player2'),
     gameOver: gameState.gameOver,
     disabled: isTwoPlayer || mode === 'online',
+    difficulty: botDifficulty,
   });
 
   // Handle game over
@@ -694,10 +699,7 @@ export default function GameScreen() {
         <TopBar
           round={round}
           onPause={() => setPaused(true)}
-          onSettings={() => {}}
-        />
-
-        {/* Arena Background */}
+          onSettings={() => setShowDifficultyModal(true)}
         <View style={styles.arenaBackground}>
           <Text style={styles.arenaName}>{currentArena}</Text>
         </View>
@@ -1029,6 +1031,31 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: '#FFFFFF',
+  },
+  difficultyBtn: {
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    paddingHorizontal: 32,
+    paddingVertical: 16,
+    borderRadius: 16,
+    marginBottom: 12,
+    minWidth: 250,
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  difficultyBtnActive: {
+    borderColor: '#27AE60',
+    backgroundColor: 'rgba(39, 174, 96, 0.2)',
+  },
+  difficultyBtnText: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    marginBottom: 4,
+  },
+  difficultyDesc: {
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.7)',
   },
 });
 

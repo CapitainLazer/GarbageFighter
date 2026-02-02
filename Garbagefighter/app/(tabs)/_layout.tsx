@@ -35,13 +35,12 @@ const IS_TABLET = SCREEN_WIDTH >= 768 && SCREEN_WIDTH < 1024;
 // Tab configuration
 const TAB_CONFIG = [
   { name: 'Home', route: '/', icon: '🏠', label: 'Home' },
-  { name: 'Play', route: '/game', icon: '🎮', label: 'Play' },
   { name: 'Stats', route: '/stats', icon: '📊', label: 'Stats' },
   { name: 'Friends', route: '/friendlist', icon: '👥', label: 'Friends' },
 ] as const;
 
-// Hide tab bar on these routes
-const HIDDEN_TABS = ['/game', '/lobby', '/menu'];
+// Hide tab bar on these routes (game screens)
+const HIDDEN_TABS = ['/game', '/lobby', '/multiplayer'];
 
 /**
  * Custom Tab Bar Component with floating pill design
