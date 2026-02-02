@@ -20,7 +20,7 @@ install_dependencies:
   stage: install
   script:
     - cd $PROJECT_DIR
-    - npm ci --prefer-offline
+    - npm ci --prefer-offline --legacy-peer-deps
   artifacts:
     paths:
       - $PROJECT_DIR/node_modules/
