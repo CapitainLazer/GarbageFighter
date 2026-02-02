@@ -8,6 +8,22 @@ process.env.EXPO_USE_WINTER = '0';
 // Define React Native global __DEV__
 global.__DEV__ = true;
 
+// Mock React Native core modules
+const mockDimensions = {
+  get: jest.fn(() => ({
+    width: 375,
+    height: 667,
+    scale: 2,
+    fontScale: 1,
+  })),
+  addEventListener: jest.fn(),
+  removeEventListener: jest.fn(),
+  set: jest.fn(),
+};
+
+// Inject into React Native before imports
+jest.mock('react-native/Libraries/Utilities/Dimensions', () => mockDimensions);
+
 // Mock expo-router
 jest.mock('expo-router', () => ({
   useRouter: () => ({

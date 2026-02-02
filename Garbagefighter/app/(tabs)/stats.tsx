@@ -458,13 +458,7 @@ export default function StatsScreen() {
               title="Champion"
               earned={winRate >= 70 && stats.totalMatches >= 10}
               description="Maintain 70%+ win rate with 10+ matches!"
-       Row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  stats     />
+            />
           </ScrollView>
         </View>
 
@@ -488,7 +482,70 @@ export default function StatsScreen() {
         <View style={styles.bottomSpacing} />
       </ScrollView>
     </SafeAreaView>
-  );IS_PHONE ? 24 : 32,
+  );
+}
+
+// ============================================================================
+// STYLES
+// ============================================================================
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#000',
+  },
+  background: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+  },
+  header: {
+    paddingHorizontal: 20,
+    marginBottom: 24,
+  },
+  headerTitle: {
+    fontSize: 32,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    marginBottom: 4,
+  },
+  headerSubtitle: {
+    fontSize: 14,
+    color: '#B0B0B0',
+  },
+  statsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  statCardWrapper: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  statCard: {
+    borderRadius: 20,
+    padding: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+    height: '100%',
+    // Shadow
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  statCardContent: {
+    alignItems: 'center',
+    zIndex: 1,
+  },
+  statCardIcon: {
+    fontSize: IS_PHONE ? 24 : 32,
     marginBottom: IS_PHONE ? 4 : 8,
   },
   statCardValue: {
@@ -507,23 +564,8 @@ export default function StatsScreen() {
     fontSize: IS_PHONE ? 9 : 11,
     color: 'rgba(255,255,255,0.6)',
     marginTop: 2,
-    textAlign: 'center'ontal: 20,
-    marginBottom: 24,
+    textAlign: 'center',
   },
-  headerTitle: {
-    fontSize: 32,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    marginBottom: 4,
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: '#B0B0B0',
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
     alignItems: 'center',
   },
   statCardWrapper: {

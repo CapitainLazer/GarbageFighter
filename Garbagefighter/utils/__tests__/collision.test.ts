@@ -131,7 +131,7 @@ describe('collision utils', () => {
       expect(ATTACK_CONFIGS.light).toEqual({
         damage: 1,
         range: 80,
-        cooldown: 1000,
+        cooldown: 1500,
       });
     });
 

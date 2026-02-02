@@ -25,6 +25,12 @@ export function useUpdateChecker() {
   const checkForUpdate = async () => {
     if (Platform.OS !== 'android') return;
     
+    // Ne pas vérifier les mises à jour en mode dev
+    if (__DEV__) {
+      console.log('[Update] Vérification désactivée en mode développement');
+      return;
+    }
+    
     setChecking(true);
 
     try {
@@ -40,7 +46,7 @@ export function useUpdateChecker() {
       );
       
       if (!response.ok) {
-        console.log('Pas de mise à jour disponible');
+        console.log('[Update] Pas de mise à jour disponible');
         setChecking(false);
         return;
       }
@@ -80,7 +86,8 @@ export function useUpdateChecker() {
         console.log('✅ Application à jour');
       }
     } catch (error) {
-      console.error('Erreur vérification MAJ:', error);
+      // Gestion silencieuse des erreurs réseau
+      console.log('[Update] Impossible de vérifier les mises à jour:', error instanceof Error ? error.message : 'Network error');
     }
 
     setChecking(false);

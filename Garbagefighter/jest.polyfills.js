@@ -4,6 +4,27 @@ const { EventEmitter } = require('events');
 global.TextEncoder = global.TextEncoder || require('util').TextEncoder;
 global.TextDecoder = global.TextDecoder || require('util').TextDecoder;
 
+// Mock native bridge config to prevent invariant errors
+global.__fbBatchedBridgeConfig = {
+  remoteModuleConfig: [],
+  localModulesConfig: [],
+};
+
+// Mock TurboModuleRegistry
+global.__turboModuleProxy = jest.fn((name) => {
+  if (name === 'DeviceInfo') {
+    return {
+      getConstants: () => ({
+        Dimensions: {
+          window: { width: 375, height: 667, scale: 2, fontScale: 1 },
+          screen: { width: 375, height: 667, scale: 2, fontScale: 1 },
+        },
+      }),
+    };
+  }
+  return null;
+});
+
 // Mock Expo Winter globals with EventEmitter
 if (typeof globalThis.expo === 'undefined') {
   globalThis.expo = {
