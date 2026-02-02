@@ -33,6 +33,7 @@ import * as Haptics from 'expo-haptics';
 import { loadStats, saveStats, subscribe, DEFAULT_STATS as DEFAULT_STATS_SHARED, PlayerStats as SharedPlayerStats } from '../../utils/playerStats';
 import { gamingAPI } from '@/utils/gamingApi';
 import TrophyList from '@/components/TrophyList';
+import AuthScreen from '@/screens/AuthScreen';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const IS_PHONE = SCREEN_WIDTH < 768;
@@ -244,6 +245,23 @@ const AttackDistributionChart: React.FC<{ distribution: { light: number; heavy: 
  */
 export default function StatsScreen() {
   const [stats, setStats] = useState<PlayerStats>(DEFAULT_STATS);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+
+  // Vérifier si l'utilisateur est connecté
+  useEffect(() => {
+    checkLoginStatus();
+  }, []);
+
+  const checkLoginStatus = async () => {
+    try {
+      const token = await AsyncStorage.getItem('@garbagefighter:auth_token');
+      setIsLoggedIn(!!token && !!gamingAPI.getCurrentUser());
+    } catch (error) {
+      console.error('Check login status error:', error);
+      setIsLoggedIn(false);
+    }
+  };
 
   // derived values
   const winRate = useMemo(() => {
@@ -290,7 +308,7 @@ export default function StatsScreen() {
   const handleLogout = useCallback(() => {
     Alert.alert(
       'Déconnexion',
-      'Êtes-vous sûr de vouloir vous déconnecter ?',
+      'Vos stats locales seront conservées, mais vous ne pourrez plus synchroniser avec le serveur.',
       [
         { text: 'Annuler', style: 'cancel' },
         { 
@@ -300,13 +318,36 @@ export default function StatsScreen() {
             await AsyncStorage.removeItem('@garbagefighter:auth_token');
             await AsyncStorage.removeItem('@garbagefighter:user');
             gamingAPI.logout();
-            // Reload app (simple way)
-            Alert.alert('Déconnecté', 'Veuillez redémarrer l\'application');
+            setIsLoggedIn(false);
+            Alert.alert('Déconnecté', 'Vous jouez maintenant en mode hors ligne');
           }
         },
       ]
     );
   }, []);
+
+  // Handle login
+  const handleLogin = useCallback(() => {
+    setShowAuthModal(true);
+  }, []);
+
+  const handleAuthSuccess = useCallback(async () => {
+    setShowAuthModal(false);
+    setIsLoggedIn(true);
+    
+    // Synchroniser en arrière-plan
+    try {
+      await gamingAPI.ensureGameExists();
+      await gamingAPI.submitScore(stats.wins, {
+        totalMatches: stats.totalMatches,
+        winRate: stats.totalMatches > 0 ? (stats.wins / stats.totalMatches) * 100 : 0,
+      });
+      Alert.alert('✅ Connecté', 'Vos stats ont été synchronisées avec le serveur');
+    } catch (error) {
+      console.warn('Sync error:', error);
+      Alert.alert('✅ Connecté', 'Connexion réussie (synchronisation en cours...)');
+    }
+  }, [stats]);
 
   // Responsive values
   const cardPadding = IS_PHONE ? 16 : 24;
@@ -340,13 +381,17 @@ export default function StatsScreen() {
         <View style={styles.header}>
           <View>
             <Text style={styles.headerTitle}>📊 Your Stats</Text>
-            <Text style={styles.headerSubtitle}>Track your garbage fighting journey!</Text>
+            <Text style={styles.headerSubtitle}>
+              {isLoggedIn ? '✅ Mode en ligne' : '📴 Mode hors ligne'}
+            </Text>
           </View>
           <TouchableOpacity
-            onPress={handleLogout}
-            style={styles.logoutButton}
+            onPress={isLoggedIn ? handleLogout : handleLogin}
+            style={[styles.logoutButton, !isLoggedIn && styles.loginButton]}
           >
-            <Text style={styles.logoutText}>🚪 Logout</Text>
+            <Text style={styles.logoutText}>
+              {isLoggedIn ? '🚪 Logout' : '🔑 Login'}
+            </Text>
           </TouchableOpacity>
         </View>
 
@@ -520,6 +565,23 @@ export default function StatsScreen() {
         {/* Bottom spacing for tab bar */}
         <View style={styles.bottomSpacing} />
       </ScrollView>
+
+      {/* Auth Modal */}
+      {showAuthModal && (
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContainer}>
+            <AuthScreen 
+              onAuthSuccess={handleAuthSuccess}
+            />
+            <TouchableOpacity
+              style={styles.closeModalButton}
+              onPress={() => setShowAuthModal(false)}
+            >
+              <Text style={styles.closeModalText}>✕ Fermer</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -540,12 +602,21 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
   },
+  scrollContent: {
+    paddingBottom: 40,
+  },
   header: {
     paddingHorizontal: 20,
     marginBottom: 24,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+  },
+  statsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    marginBottom: 20,
   },
   headerTitle: {
     fontSize: 32,
@@ -565,9 +636,46 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(233, 69, 96, 0.4)',
   },
+  loginButton: {
+    backgroundColor: 'rgba(34, 211, 238, 0.2)',
+    borderColor: 'rgba(34, 211, 238, 0.4)',
+  },
   logoutText: {
     color: '#e94560',
     fontSize: 14,
+    fontWeight: '600',
+  },
+  modalOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.9)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1000,
+  },
+  modalContainer: {
+    width: '100%',
+    height: '100%',
+    position: 'relative',
+  },
+  closeModalButton: {
+    position: 'absolute',
+    top: 40,
+    right: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
+    zIndex: 1001,
+  },
+  closeModalText: {
+    color: '#fff',
+    fontSize: 16,
     fontWeight: '600',
   },
   statsGrid: {

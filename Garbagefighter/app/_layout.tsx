@@ -11,7 +11,6 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useUpdateChecker } from '@/hooks/useUpdateChecker';
 import { gamingAPI } from '@/utils/gamingApi';
 import { trophyManager } from '@/utils/trophyManager';
-import AuthScreen from '@/screens/AuthScreen';
 
 const AUTH_TOKEN_KEY = '@garbagefighter:auth_token';
 const AUTH_USER_KEY = '@garbagefighter:user';
@@ -25,72 +24,54 @@ export const unstable_settings = {
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [authLoading, setAuthLoading] = useState(true);
+  const [appReady, setAppReady] = useState(false);
   // Skip loading a custom font here to avoid a bundling failure when the asset is missing
   const loaded = true;
 
   const { checking, updateInfo } = useUpdateChecker();
 
   useEffect(() => {
-    // Vérifier si l'utilisateur est déjà connecté
-    async function checkAuth() {
+    // Mode OFFLINE-FIRST : Vérifier l'auth en arrière-plan (non-bloquant)
+    async function initializeApp() {
       try {
         const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
         const userJson = await AsyncStorage.getItem(AUTH_USER_KEY);
         
         if (token && userJson) {
+          // Connexion détectée : essayer de se connecter à l'API (non-bloquant)
           gamingAPI.setToken(token);
-          setIsAuthenticated(true);
           
-          // Initialiser le système de trophées (non-bloquant)
-          try {
-            await gamingAPI.ensureGameExists();
-            await trophyManager.initialize();
-          } catch (apiError) {
-            // Si l'API n'est pas disponible, l'app continue de fonctionner
-            console.warn('Gaming API unavailable, working in offline mode:', apiError);
-          }
+          // Initialiser en arrière-plan sans bloquer l'app
+          setTimeout(async () => {
+            try {
+              await gamingAPI.ensureGameExists();
+              await trophyManager.initialize();
+              console.log('✅ Gaming API connected - online features enabled');
+            } catch (apiError) {
+              console.warn('⚠️ Gaming API unavailable - working in offline mode');
+            }
+          }, 100);
+        } else {
+          console.log('ℹ️ No account - playing in offline mode');
         }
       } catch (error) {
-        console.error('Auth check error:', error);
-        // En cas d'erreur critique, on réinitialise l'auth
-        await AsyncStorage.removeItem(AUTH_TOKEN_KEY);
-        await AsyncStorage.removeItem(AUTH_USER_KEY);
+        console.error('App initialization error:', error);
+        // L'app continue quand même
       } finally {
-        setAuthLoading(false);
+        setAppReady(true);
       }
     }
     
-    checkAuth();
+    initializeApp();
   }, []);
 
   useEffect(() => {
-    if (loaded && !authLoading) {
+    if (loaded && appReady) {
       SplashScreen.hideAsync();
     }
-  }, [loaded, authLoading]);
+  }, [loaded, appReady]);
 
-  if (!loaded || authLoading) return null;
-
-  // Afficher l'écran d'authentification si non connecté
-  if (!isAuthenticated) {
-    return (
-      <AuthScreen 
-        onAuthSuccess={async () => {
-          setIsAuthenticated(true);
-          // Initialisation non-bloquante
-          try {
-            await gamingAPI.ensureGameExists();
-            await trophyManager.initialize();
-          } catch (error) {
-            console.warn('Failed to initialize gaming features:', error);
-            // L'utilisateur peut quand même jouer en mode local
-          }
-        }} 
-      />
-    );
-  }
+  if (!loaded || !appReady) return null;
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
