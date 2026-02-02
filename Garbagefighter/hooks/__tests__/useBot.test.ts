@@ -2,7 +2,7 @@
  * Tests for useBot hook
  */
 
-import { renderHook, act } from '@testing-library/react-hooks';
+import { renderHook, act } from '@testing-library/react-native';
 import { useBot } from '../useBot';
 import { PlayerState } from '../../types/game.types';
 
