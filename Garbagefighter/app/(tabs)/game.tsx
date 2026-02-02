@@ -700,6 +700,7 @@ export default function GameScreen() {
           round={round}
           onPause={() => setPaused(true)}
           onSettings={() => setShowDifficultyModal(true)}
+        />
         <View style={styles.arenaBackground}>
           <Text style={styles.arenaName}>{currentArena}</Text>
         </View>
