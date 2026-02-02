@@ -24,11 +24,15 @@ import {
   ScrollView,
   Alert,
   Animated,
+  TouchableOpacity,
   type ViewStyle,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { loadStats, saveStats, subscribe, DEFAULT_STATS as DEFAULT_STATS_SHARED, PlayerStats as SharedPlayerStats } from '../../utils/playerStats';
+import { gamingAPI } from '@/utils/gamingApi';
+import TrophyList from '@/components/TrophyList';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const IS_PHONE = SCREEN_WIDTH < 768;
@@ -282,6 +286,28 @@ export default function StatsScreen() {
     );
   }, []);
 
+  // Handle logout
+  const handleLogout = useCallback(() => {
+    Alert.alert(
+      'Déconnexion',
+      'Êtes-vous sûr de vouloir vous déconnecter ?',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        { 
+          text: 'Déconnexion', 
+          style: 'destructive',
+          onPress: async () => {
+            await AsyncStorage.removeItem('@garbagefighter:auth_token');
+            await AsyncStorage.removeItem('@garbagefighter:user');
+            gamingAPI.logout();
+            // Reload app (simple way)
+            Alert.alert('Déconnecté', 'Veuillez redémarrer l\'application');
+          }
+        },
+      ]
+    );
+  }, []);
+
   // Responsive values
   const cardPadding = IS_PHONE ? 16 : 24;
   const maxWidth = IS_TABLET ? 600 : SCREEN_WIDTH - 32;
@@ -312,8 +338,16 @@ export default function StatsScreen() {
       >
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>📊 Your Stats</Text>
-          <Text style={styles.headerSubtitle}>Track your garbage fighting journey!</Text>
+          <View>
+            <Text style={styles.headerTitle}>📊 Your Stats</Text>
+            <Text style={styles.headerSubtitle}>Track your garbage fighting journey!</Text>
+          </View>
+          <TouchableOpacity
+            onPress={handleLogout}
+            style={styles.logoutButton}
+          >
+            <Text style={styles.logoutText}>🚪 Logout</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Main Stats Grid - 4 cards on SAME LINE */}
@@ -478,6 +512,11 @@ export default function StatsScreen() {
           </Text>
         </View>
 
+        {/* Trophy List */}
+        <View style={{ marginTop: 24, paddingHorizontal: cardPadding }}>
+          <TrophyList />
+        </View>
+
         {/* Bottom spacing for tab bar */}
         <View style={styles.bottomSpacing} />
       </ScrollView>
@@ -504,6 +543,9 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: 20,
     marginBottom: 24,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
   },
   headerTitle: {
     fontSize: 32,
@@ -514,6 +556,19 @@ const styles = StyleSheet.create({
   headerSubtitle: {
     fontSize: 14,
     color: '#B0B0B0',
+  },
+  logoutButton: {
+    backgroundColor: 'rgba(233, 69, 96, 0.2)',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(233, 69, 96, 0.4)',
+  },
+  logoutText: {
+    color: '#e94560',
+    fontSize: 14,
+    fontWeight: '600',
   },
   statsGrid: {
     flexDirection: 'row',

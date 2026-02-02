@@ -7,6 +7,8 @@ export default {
     extra: {
       supabaseUrl: process.env.SUPABASE_URL,
       supabaseAnonKey: process.env.SUPABASE_ANON_KEY,
+      gamingApiUrl: process.env.GAMING_API_URL || 'https://gaming-api.example.com',
+      gamingApiKey: process.env.GAMING_API_KEY || 'TOTO',
       eas: {
         projectId: "912ce541-9bbc-45d9-a801-f4f57d0bd66c" // Trouvable dans ton dashboard Expo
       }

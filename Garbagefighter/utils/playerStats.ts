@@ -1,4 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { gamingAPI } from './gamingApi';
+import { trophyManager } from './trophyManager';
 
 export interface PlayerStats {
   totalMatches: number;
@@ -10,6 +12,9 @@ export interface PlayerStats {
   totalPlayTimeMinutes: number;
   last10Games: (0 | 1)[];
   attackDistribution: { light: number; heavy: number; parry: number };
+  perfectWins: number;
+  comebackWins: number;
+  speedWins: number;
 }
 
 export const DEFAULT_STATS: PlayerStats = {
@@ -22,6 +27,9 @@ export const DEFAULT_STATS: PlayerStats = {
   totalPlayTimeMinutes: 0,
   last10Games: [],
   attackDistribution: { light: 0, heavy: 0, parry: 0 },
+  perfectWins: 0,
+  comebackWins: 0,
+  speedWins: 0,
 };
 
 const STORAGE_KEY = 'gf_player_stats';
@@ -44,6 +52,34 @@ export async function loadStats(): Promise<PlayerStats> {
 export async function saveStats(next: PlayerStats): Promise<void> {
   try {
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    
+    // Synchroniser avec l'API gaming si l'utilisateur est connecté
+    const currentUser = gamingAPI.getCurrentUser();
+    if (currentUser) {
+      try {
+        // Soumettre le score total
+        await gamingAPI.submitScore(next.wins, {
+          totalMatches: next.totalMatches,
+          winRate: next.totalMatches > 0 ? (next.wins / next.totalMatches) * 100 : 0,
+          bestStreak: next.bestStreak,
+        });
+        
+        // Vérifier et débloquer les trophées
+        const newTrophies = await trophyManager.checkAndUnlockTrophies({
+          wins: next.wins,
+          perfectWins: next.perfectWins,
+          comebackWins: next.comebackWins,
+          speedWins: next.speedWins,
+        });
+        
+        // Notifier l'utilisateur des nouveaux trophées
+        if (newTrophies.length > 0) {
+          console.log('🏆 New trophies unlocked:', newTrophies.map(t => t.name).join(', '));
+        }
+      } catch (apiError) {
+        console.log('API sync failed, stats saved locally:', apiError);
+      }
+    }
   } catch (err) {
     console.warn('playerStats.saveStats error', err);
   }

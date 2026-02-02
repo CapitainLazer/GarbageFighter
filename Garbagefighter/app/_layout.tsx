@@ -3,11 +3,18 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import 'react-native-reanimated';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { useUpdateChecker } from '@/hooks/useUpdateChecker'; // ← AJOUTER
+import { useUpdateChecker } from '@/hooks/useUpdateChecker';
+import { gamingAPI } from '@/utils/gamingApi';
+import { trophyManager } from '@/utils/trophyManager';
+import AuthScreen from '@/screens/AuthScreen';
+
+const AUTH_TOKEN_KEY = '@garbagefighter:auth_token';
+const AUTH_USER_KEY = '@garbagefighter:user';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -18,19 +25,58 @@ export const unstable_settings = {
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authLoading, setAuthLoading] = useState(true);
   // Skip loading a custom font here to avoid a bundling failure when the asset is missing
   const loaded = true;
 
-  // ← AJOUTER
   const { checking, updateInfo } = useUpdateChecker();
 
   useEffect(() => {
-    if (loaded) {
+    // Vérifier si l'utilisateur est déjà connecté
+    async function checkAuth() {
+      try {
+        const token = await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+        const userJson = await AsyncStorage.getItem(AUTH_USER_KEY);
+        
+        if (token && userJson) {
+          gamingAPI.setToken(token);
+          setIsAuthenticated(true);
+          
+          // Initialiser le système de trophées
+          await gamingAPI.ensureGameExists();
+          await trophyManager.initialize();
+        }
+      } catch (error) {
+        console.error('Auth check error:', error);
+      } finally {
+        setAuthLoading(false);
+      }
+    }
+    
+    checkAuth();
+  }, []);
+
+  useEffect(() => {
+    if (loaded && !authLoading) {
       SplashScreen.hideAsync();
     }
-  }, [loaded]);
+  }, [loaded, authLoading]);
 
-  if (!loaded) return null;
+  if (!loaded || authLoading) return null;
+
+  // Afficher l'écran d'authentification si non connecté
+  if (!isAuthenticated) {
+    return (
+      <AuthScreen 
+        onAuthSuccess={async () => {
+          setIsAuthenticated(true);
+          await gamingAPI.ensureGameExists();
+          await trophyManager.initialize();
+        }} 
+      />
+    );
+  }
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
