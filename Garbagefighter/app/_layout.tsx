@@ -43,12 +43,20 @@ export default function RootLayout() {
           gamingAPI.setToken(token);
           setIsAuthenticated(true);
           
-          // Initialiser le système de trophées
-          await gamingAPI.ensureGameExists();
-          await trophyManager.initialize();
+          // Initialiser le système de trophées (non-bloquant)
+          try {
+            await gamingAPI.ensureGameExists();
+            await trophyManager.initialize();
+          } catch (apiError) {
+            // Si l'API n'est pas disponible, l'app continue de fonctionner
+            console.warn('Gaming API unavailable, working in offline mode:', apiError);
+          }
         }
       } catch (error) {
         console.error('Auth check error:', error);
+        // En cas d'erreur critique, on réinitialise l'auth
+        await AsyncStorage.removeItem(AUTH_TOKEN_KEY);
+        await AsyncStorage.removeItem(AUTH_USER_KEY);
       } finally {
         setAuthLoading(false);
       }
@@ -71,8 +79,14 @@ export default function RootLayout() {
       <AuthScreen 
         onAuthSuccess={async () => {
           setIsAuthenticated(true);
-          await gamingAPI.ensureGameExists();
-          await trophyManager.initialize();
+          // Initialisation non-bloquante
+          try {
+            await gamingAPI.ensureGameExists();
+            await trophyManager.initialize();
+          } catch (error) {
+            console.warn('Failed to initialize gaming features:', error);
+            // L'utilisateur peut quand même jouer en mode local
+          }
         }} 
       />
     );

@@ -1,3 +1,8 @@
+// Vérification des variables d'environnement critiques
+if (!process.env.GAMING_API_KEY) {
+  console.warn('⚠️  GAMING_API_KEY not set - Gaming API features will not work');
+}
+
 export default {
   expo: {
     name: "Garbage Fighter",
@@ -7,8 +12,8 @@ export default {
     extra: {
       supabaseUrl: process.env.SUPABASE_URL,
       supabaseAnonKey: process.env.SUPABASE_ANON_KEY,
-      gamingApiUrl: process.env.GAMING_API_URL || 'https://gaming-api.example.com',
-      gamingApiKey: process.env.GAMING_API_KEY || 'TOTO',
+      gamingApiUrl: process.env.GAMING_API_URL || 'https://mobile-hackathon.aubin-riout.fr',
+      gamingApiKey: process.env.GAMING_API_KEY || '',
       eas: {
         projectId: "912ce541-9bbc-45d9-a801-f4f57d0bd66c" // Trouvable dans ton dashboard Expo
       }

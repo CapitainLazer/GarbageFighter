@@ -67,6 +67,14 @@ class GamingAPI {
     endpoint: string,
     options: RequestInit = {}
   ): Promise<T> {
+    // Vérifier que l'URL et la clé API sont configurées
+    if (!GAMING_API_URL || GAMING_API_URL.includes('example.com')) {
+      throw new Error('Gaming API URL not configured. Please set GAMING_API_URL environment variable.');
+    }
+    if (!GAMING_API_KEY) {
+      throw new Error('Gaming API Key not configured. Please set GAMING_API_KEY environment variable.');
+    }
+
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       'X-API-Key': GAMING_API_KEY,
@@ -77,17 +85,35 @@ class GamingAPI {
       headers['Authorization'] = `Bearer ${this.token}`;
     }
 
-    const response = await fetch(`${GAMING_API_URL}${endpoint}`, {
-      ...options,
-      headers,
-    });
+    // Timeout de 10 secondes
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
 
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({ detail: 'Unknown error' }));
-      throw new Error(error.detail || `HTTP ${response.status}`);
+    try {
+      const response = await fetch(`${GAMING_API_URL}${endpoint}`, {
+        ...options,
+        headers,
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeoutId);
+
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({ detail: 'Unknown error' }));
+        throw new Error(error.detail || `HTTP ${response.status}`);
+      }
+
+      return response.json();
+    } catch (error) {
+      clearTimeout(timeoutId);
+      if (error instanceof Error) {
+        if (error.name === 'AbortError') {
+          throw new Error('Request timeout - Gaming API not responding');
+        }
+        throw error;
+      }
+      throw new Error('Network error occurred');
     }
-
-    return response.json();
   }
 
   // Authentification
