@@ -1,7 +1,7 @@
 {
   "name": "garbagefighter",
   "main": "expo-router/entry",
-  "version": "1.1.0",
+  "version": "1.0.1",
   "scripts": {
     "start": "expo start",
     "reset-project": "node ./scripts/reset-project.js",
@@ -14,7 +14,12 @@
     "test:coverage": "jest --coverage",
     "health-check": "node ./scripts/health-check.js",
     "prestart": "node ./scripts/health-check.js || true",
-    "validate": "npm run lint && npm run test && npm run health-check"
+    "validate": "npm run lint && npm run test && npm run health-check",
+    "version:patch": "node ./scripts/bump-version.js patch",
+    "version:minor": "node ./scripts/bump-version.js minor",
+    "version:major": "node ./scripts/bump-version.js major",
+    "update:prod": "npm run version:patch && npx eas-cli update --branch production",
+    "build:prod": "npm run version:minor && npx eas-cli build --platform android --profile production"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",

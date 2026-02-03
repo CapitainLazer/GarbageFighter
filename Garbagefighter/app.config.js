@@ -1,3 +1,5 @@
+import 'dotenv/config';
+
 // Vérification des variables d'environnement critiques
 if (!process.env.GAMING_API_KEY) {
   console.warn('⚠️  GAMING_API_KEY not set - Gaming API features will not work');
@@ -25,7 +27,7 @@ export default {
     },
     android: {
       package: "com.garbagefighter.app",
-      versionCode: 1,
+      versionCode: 2,
       adaptiveIcon: {
         foregroundImage: "./assets/images/android-icon-foreground.png",
         backgroundColor: "#1a1a2e",

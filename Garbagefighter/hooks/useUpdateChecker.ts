@@ -1,117 +1,71 @@
 import { useEffect, useState } from 'react';
-import { Platform, Linking, Alert } from 'react-native';
-import Constants from 'expo-constants';
+import { Platform, Alert } from 'react-native';
+import * as Updates from 'expo-updates';
 
-// ⚠️ MODIFIER AVEC TON INFO GITLAB
-const GITLAB_PROJECT_ID = 'CapitainLazer/minijeux-expo-rc'; // Exemple: 'john/minijeux-expo-rc'
-const GITLAB_URL = 'https://gitlab.com';
-
-const CHECK_INTERVAL = 3600000; // 1 heure
+const CHECK_INTERVAL = 300000; // 5 minutes
 
 interface UpdateInfo {
   available: boolean;
-  latestVersion: string;
-  downloadUrl: string;
-  changelog: string;
+  isDownloading: boolean;
 }
 
 export function useUpdateChecker() {
-  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo>({
+    available: false,
+    isDownloading: false,
+  });
   const [checking, setChecking] = useState(false);
 
-  // Récupérer la version depuis app.config.js
-  const currentVersion = Constants.expoConfig?.version || '1.0.0';
-
   const checkForUpdate = async () => {
-    if (Platform.OS !== 'android') return;
-    
-    // Ne pas vérifier les mises à jour en mode dev
-    if (__DEV__) {
-      console.log('[Update] Vérification désactivée en mode développement');
+    // Ne vérifier que si on n'est pas en dev et si expo-updates est disponible
+    if (__DEV__ || !Updates.isEnabled) {
       return;
     }
-    
+
     setChecking(true);
 
     try {
-      const encodedProjectId = encodeURIComponent(GITLAB_PROJECT_ID);
-      
-      const response = await fetch(
-        `${GITLAB_URL}/api/v4/projects/${encodedProjectId}/releases`,
-        {
-          headers: {
-            'Accept': 'application/json',
-          },
-        }
-      );
-      
-      if (!response.ok) {
-        console.log('[Update] Pas de mise à jour disponible');
-        setChecking(false);
-        return;
-      }
+      const update = await Updates.checkForUpdateAsync();
 
-      const releases = await response.json();
-      
-      if (releases.length === 0) {
-        console.log('Aucune release trouvée');
-        setChecking(false);
-        return;
-      }
-
-      const latestRelease = releases[0];
-      
-      // Extraire la version du tag (format: v1.0.0-build123)
-      const tagMatch = latestRelease.tag_name.match(/v?(\d+\.\d+\.\d+)/);
-      const latestVersion = tagMatch ? tagMatch[1] : latestRelease.tag_name;
-
-      console.log(`Current version: ${currentVersion}, Latest: ${latestVersion}`);
-
-      if (isNewerVersion(latestVersion, currentVersion)) {
-        const apkLink = latestRelease.assets?.links?.find((link: any) =>
-          link.name?.includes('.apk') || link.url?.includes('.apk')
-        );
-
-        if (apkLink) {
-          setUpdateInfo({
-            available: true,
-            latestVersion,
-            downloadUrl: apkLink.url,
-            changelog: latestRelease.description || 'Nouvelle version disponible !',
-          });
-
-          showUpdateAlert(latestVersion, apkLink.url, latestRelease.description);
-        }
-      } else {
-        console.log('✅ Application à jour');
+      if (update.isAvailable) {
+        setUpdateInfo({ available: true, isDownloading: false });
+        showUpdateAlert();
       }
     } catch (error) {
-      // Gestion silencieuse des erreurs réseau
-      console.log('[Update] Impossible de vérifier les mises à jour:', error instanceof Error ? error.message : 'Network error');
+      console.log('[Update] Erreur vérification:', error);
     }
 
     setChecking(false);
   };
 
-  const isNewerVersion = (latest: string, current: string): boolean => {
-    const latestParts = latest.split('.').map(Number);
-    const currentParts = current.split('.').map(Number);
+  const downloadAndApplyUpdate = async () => {
+    setUpdateInfo({ available: true, isDownloading: true });
 
-    for (let i = 0; i < Math.max(latestParts.length, currentParts.length); i++) {
-      const l = latestParts[i] || 0;
-      const c = currentParts[i] || 0;
-      if (l > c) return true;
-      if (l < c) return false;
+    try {
+      await Updates.fetchUpdateAsync();
+      
+      Alert.alert(
+        '✅ Mise à jour téléchargée',
+        'L\'application va redémarrer pour appliquer la mise à jour.',
+        [
+          {
+            text: 'Redémarrer',
+            onPress: async () => {
+              await Updates.reloadAsync();
+            },
+          },
+        ]
+      );
+    } catch (error) {
+      Alert.alert('Erreur', 'Impossible de télécharger la mise à jour');
+      setUpdateInfo({ available: false, isDownloading: false });
     }
-    return false;
   };
 
-  const showUpdateAlert = (version: string, downloadUrl: string, changelog: string) => {
-    const shortChangelog = changelog.split('\n').slice(0, 3).join('\n') || 'Nouvelle version disponible';
-    
+  const showUpdateAlert = () => {
     Alert.alert(
       '🎮 Mise à jour disponible !',
-      `Version ${version} est maintenant disponible.\n\nVoulez-vous la télécharger ?`,
+      'Une nouvelle version de Garbage Fighter est disponible.\n\nVoulez-vous la télécharger maintenant ?',
       [
         {
           text: 'Plus tard',
@@ -119,12 +73,7 @@ export function useUpdateChecker() {
         },
         {
           text: 'Télécharger',
-          onPress: () => {
-            console.log('Ouverture du lien:', downloadUrl);
-            Linking.openURL(downloadUrl).catch(err => 
-              Alert.alert('Erreur', 'Impossible d\'ouvrir le lien de téléchargement')
-            );
-          },
+          onPress: downloadAndApplyUpdate,
           style: 'default',
         },
       ]

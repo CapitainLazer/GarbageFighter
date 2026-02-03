@@ -3,7 +3,7 @@ import { View, Text, Pressable, StyleSheet, Linking, ActivityIndicator } from 'r
 import { useUpdateChecker } from '../hooks/useUpdateChecker';
 
 export default function UpdateBanner() {
-  const { updateInfo, checking } = useUpdateChecker();
+  const { updateInfo, checking, checkForUpdate } = useUpdateChecker();
 
   if (checking) {
     return (
@@ -14,7 +14,16 @@ export default function UpdateBanner() {
     );
   }
 
-  if (!updateInfo?.available) return null;
+  if (updateInfo.isDownloading) {
+    return (
+      <View style={[styles.banner, styles.downloadingBanner]}>
+        <ActivityIndicator color="#FFF" size="small" />
+        <Text style={styles.checkingText}>Téléchargement en cours...</Text>
+      </View>
+    );
+  }
+
+  if (!updateInfo.available) return null;
 
   return (
     <View style={styles.banner}>
@@ -22,7 +31,7 @@ export default function UpdateBanner() {
         <Text style={styles.emoji}>🎮</Text>
         <View style={styles.textContainer}>
           <Text style={styles.title}>Mise à jour disponible !</Text>
-          <Text style={styles.version}>Version {updateInfo.latestVersion}</Text>
+          <Text style={styles.version}>Appuyez pour télécharger</Text>
         </View>
       </View>
       <Pressable
@@ -30,7 +39,7 @@ export default function UpdateBanner() {
           styles.button,
           pressed && styles.buttonPressed,
         ]}
-        onPress={() => Linking.openURL(updateInfo.downloadUrl)}
+        onPress={checkForUpdate}
       >
         <Text style={styles.buttonText}>⬇️ Télécharger</Text>
       </Pressable>
@@ -48,6 +57,10 @@ const styles = StyleSheet.create({
   },
   checkingBanner: {
     backgroundColor: '#3498DB',
+    justifyContent: 'center',
+  },
+  downloadingBanner: {
+    backgroundColor: '#9B59B6',
     justifyContent: 'center',
   },
   checkingText: {

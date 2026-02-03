@@ -8,12 +8,16 @@ import {
   ActivityIndicator,
   Keyboard,
 } from 'react-native';
-import { findMatch, cancelMatchmaking, MatchResult } from '../utils/matchmaking';
+import { findMatch, cancelMatchmaking, MatchResult, updateRoomHeartbeat } from '../utils/matchmaking';
 import { v4 as uuidv4 } from 'uuid';
 import { supabase } from '../utils/supabase';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getRoomUsernames, getPlayerDisplayName } from '../utils/roomInfo';
+
+const AUTH_USER_KEY = '@garbagefighter:user';
 
 interface RoomManagerProps {
-  onGameStart: (roomId: string, isHost: boolean) => void;
+  onGameStart: (roomId: string, isHost: boolean, player1Name?: string, player2Name?: string) => void;
 }
 
 type RoomState = 'idle' | 'creating' | 'joining' | 'waiting' | 'connected' | 'error';
@@ -28,15 +32,46 @@ export default function RoomManager({ onGameStart }: RoomManagerProps) {
 
   // Refs for cleanup and subscription management
   const subscriptionRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const heartbeatIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Cleanup subscription on unmount or state change
+  // Cleanup subscription and heartbeat on unmount or state change
   useEffect(() => {
     return () => {
       if (subscriptionRef.current) {
         subscriptionRef.current.unsubscribe();
       }
+      if (heartbeatIntervalRef.current) {
+        clearInterval(heartbeatIntervalRef.current);
+      }
     };
   }, []);
+
+  // Heartbeat system - update room presence every 10 seconds while waiting or connected
+  useEffect(() => {
+    if (!roomId || (roomState !== 'waiting' && roomState !== 'connected')) {
+      // Clear heartbeat if not in active state
+      if (heartbeatIntervalRef.current) {
+        clearInterval(heartbeatIntervalRef.current);
+        heartbeatIntervalRef.current = null;
+      }
+      return;
+    }
+
+    // Send initial heartbeat immediately
+    updateRoomHeartbeat(roomId);
+
+    // Set up interval to send heartbeat every 10 seconds
+    heartbeatIntervalRef.current = setInterval(() => {
+      updateRoomHeartbeat(roomId);
+    }, 10000);
+
+    return () => {
+      if (heartbeatIntervalRef.current) {
+        clearInterval(heartbeatIntervalRef.current);
+        heartbeatIntervalRef.current = null;
+      }
+    };
+  }, [roomId, roomState]);
 
   // Subscribe to room updates to detect when opponent connects
   useEffect(() => {
@@ -149,10 +184,23 @@ export default function RoomManager({ onGameStart }: RoomManagerProps) {
       // Generate a fresh playerId for this guest instead of calling findMatch()
       // (calling findMatch here could join a different available room accidentally)
       const playerIdForJoin = uuidv4();
-      // Verify room exists before trying to join
+      
+      // Get current username if logged in
+      let username: string | null = null;
+      try {
+        const userJson = await AsyncStorage.getItem(AUTH_USER_KEY);
+        if (userJson) {
+          const user = JSON.parse(userJson);
+          username = user.username || null;
+        }
+      } catch (e) {
+        console.warn('Failed to get username:', e);
+      }
+      
+      // Verify room exists and is still active (heartbeat check)
       const { data: room, error: roomError } = await supabase
         .from('rooms')
-        .select('id, player2_id')
+        .select('id, player2_id, last_heartbeat, created_at')
         .eq('id', joinRoomId.trim())
         .single();
 
@@ -164,10 +212,30 @@ export default function RoomManager({ onGameStart }: RoomManagerProps) {
         throw new Error('Room is full');
       }
 
-      // Update the room with player2_id
+      // Check if room is stale (last heartbeat > 30 seconds ago or room older than 5 minutes)
+      const now = Date.now();
+      const lastHeartbeat = room.last_heartbeat ? new Date(room.last_heartbeat).getTime() : new Date(room.created_at).getTime();
+      const roomAge = now - new Date(room.created_at).getTime();
+      
+      if (now - lastHeartbeat > 30 * 1000 || roomAge > 5 * 60 * 1000) {
+        // Room is stale, delete it
+        await supabase.from('rooms').delete().eq('id', joinRoomId.trim());
+        throw new Error('Room is no longer active');
+      }
+
+      // Update the room with player2_id, username and heartbeat
+      const updateData: any = { 
+        player2_id: playerIdForJoin,
+        last_heartbeat: new Date().toISOString()
+      };
+      
+      if (username) {
+        updateData.player2_username = username;
+      }
+      
       const { error } = await supabase
         .from('rooms')
-        .update({ player2_id: playerIdForJoin })
+        .update(updateData)
         .eq('id', joinRoomId.trim());
 
       if (error) {
@@ -209,8 +277,13 @@ export default function RoomManager({ onGameStart }: RoomManagerProps) {
     setErrorMessage('');
   };
 
-  const handleStartGame = () => {
-    onGameStart(roomId, isHost);
+  const handleStartGame = async () => {
+    // Fetch usernames from room before starting
+    const roomInfo = await getRoomUsernames(roomId);
+    const player1Name = getPlayerDisplayName(1, roomInfo.player1_username, isHost);
+    const player2Name = getPlayerDisplayName(2, roomInfo.player2_username, !isHost);
+    
+    onGameStart(roomId, isHost, player1Name, player2Name);
   };
 
   const renderIdleState = () => {

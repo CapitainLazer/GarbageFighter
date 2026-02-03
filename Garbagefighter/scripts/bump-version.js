@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 
 const configPath = path.join(__dirname, '..', 'app.config.js');
+const packagePath = path.join(__dirname, '..', 'package.json');
 
 // Lire le fichier app.config.js
 let configContent = fs.readFileSync(configPath, 'utf8');
@@ -50,14 +51,23 @@ configContent = configContent.replace(
   `versionCode: ${newVersionCode}`
 );
 
-// Sauvegarder
+// Sauvegarder app.config.js
 fs.writeFileSync(configPath, configContent);
+
+// Mettre à jour package.json aussi
+const packageJson = JSON.parse(fs.readFileSync(packagePath, 'utf8'));
+packageJson.version = newVersion;
+fs.writeFileSync(packagePath, JSON.stringify(packageJson, null, 2) + '\n');
 
 console.log('✅ Version mise à jour avec succès !');
 console.log(`📱 Nouvelle version: ${newVersion}`);
 console.log(`🔢 Nouveau versionCode: ${newVersionCode}`);
 console.log('');
+console.log('Fichiers mis à jour:');
+console.log('  ✓ app.config.js');
+console.log('  ✓ package.json');
+console.log('');
 console.log('Prochaines étapes :');
-console.log('  git add app.config.js');
+console.log('  git add app.config.js package.json');
 console.log(`  git commit -m "chore: bump version to ${newVersion}"`);
 console.log('  git push origin main');
