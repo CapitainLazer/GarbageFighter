@@ -25,6 +25,9 @@
     },
     "production": {
       "channel": "production",
+      "android": {
+        "buildType": "apk"
+      },
       "env": {
         "GAMING_API_KEY": "$GAMING_API_KEY",
         "GAMING_API_URL": "$GAMING_API_URL",
