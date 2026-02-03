@@ -9,6 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
+  ScrollView,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -99,84 +100,91 @@ export default function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardView}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
       >
-        <View style={styles.content}>
-          <Text style={styles.title}>🗑️ GARBAGE FIGHTER</Text>
-          <Text style={styles.subtitle}>
-            {isLogin ? 'Connexion' : 'Inscription'}
-          </Text>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.content}>
+            <Text style={styles.title}>🗑️ GARBAGE FIGHTER</Text>
+            <Text style={styles.subtitle}>
+              {isLogin ? 'Connexion' : 'Inscription'}
+            </Text>
 
-          <View style={styles.form}>
-            <TextInput
-              style={styles.input}
-              placeholder="Nom d'utilisateur"
-              placeholderTextColor="#888"
-              value={username}
-              onChangeText={setUsername}
-              autoCapitalize="none"
-              editable={!loading}
-            />
-
-            {!isLogin && (
+            <View style={styles.form}>
               <TextInput
                 style={styles.input}
-                placeholder="Email"
+                placeholder="Nom d'utilisateur"
                 placeholderTextColor="#888"
-                value={email}
-                onChangeText={setEmail}
+                value={username}
+                onChangeText={setUsername}
                 autoCapitalize="none"
-                keyboardType="email-address"
+                editable={!loading}
+              />
+
+              {!isLogin && (
+                <TextInput
+                  style={styles.input}
+                  placeholder="Email"
+                  placeholderTextColor="#888"
+                  value={email}
+                  onChangeText={setEmail}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  editable={!loading}
+                />
+              )}
+
+              <TextInput
+                style={styles.input}
+                placeholder="Mot de passe"
+                placeholderTextColor="#888"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                editable={!loading}
+              />
+
+              {!isLogin && (
+                <TextInput
+                  style={styles.input}
+                  placeholder="Confirmer le mot de passe"
+                placeholderTextColor="#888"
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+                secureTextEntry
                 editable={!loading}
               />
             )}
+              <TouchableOpacity
+                style={[styles.button, loading && styles.buttonDisabled]}              onPress={isLogin ? handleLogin : handleRegister}
+                disabled={loading}
+              >
+                {loading ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Text style={styles.buttonText}>
+                    {isLogin ? 'SE CONNECTER' : 'S\'INSCRIRE'}
+                  </Text>
+                )}
+              </TouchableOpacity>
 
-            <TextInput
-              style={styles.input}
-              placeholder="Mot de passe"
-              placeholderTextColor="#888"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              editable={!loading}
-            />
-
-            {!isLogin && (
-              <TextInput
-                style={styles.input}
-                placeholder="Confirmer le mot de passe"
-              placeholderTextColor="#888"
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              secureTextEntry
-              editable={!loading}
-            />
-          )}
-            <TouchableOpacity
-              style={[styles.button, loading && styles.buttonDisabled]}              onPress={isLogin ? handleLogin : handleRegister}
-              disabled={loading}
-            >
-              {loading ? (
-                <ActivityIndicator color="#fff" />
-              ) : (
-                <Text style={styles.buttonText}>
-                  {isLogin ? 'SE CONNECTER' : 'S\'INSCRIRE'}
+              <TouchableOpacity
+                style={styles.switchButton}
+                onPress={() => setIsLogin(!isLogin)}
+                disabled={loading}
+              >
+                <Text style={styles.switchText}>
+                  {isLogin
+                    ? 'Pas de compte ? Inscrivez-vous'
+                    : 'Déjà un compte ? Connectez-vous'}
                 </Text>
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.switchButton}
-              onPress={() => setIsLogin(!isLogin)}
-              disabled={loading}
-            >
-              <Text style={styles.switchText}>
-                {isLogin
-                  ? 'Pas de compte ? Inscrivez-vous'
-                  : 'Déjà un compte ? Connectez-vous'}
-              </Text>
-            </TouchableOpacity>
+              </TouchableOpacity>
+            </View>
           </View>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </LinearGradient>
   );
@@ -189,11 +197,17 @@ const styles = StyleSheet.create({
   keyboardView: {
     flex: 1,
   },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingVertical: 40,
+  },
   content: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
+    minHeight: 600,
   },
   title: {
     fontSize: 36,
@@ -246,7 +260,9 @@ const styles = StyleSheet.create({
   },
   switchButton: {
     marginTop: 24,
+    marginBottom: 40,
     alignItems: 'center',
+    paddingVertical: 10,
   },
   switchText: {
     color: '#fff',
