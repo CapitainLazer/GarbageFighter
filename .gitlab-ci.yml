@@ -48,28 +48,13 @@ deploy_ota_update:
     - run_tests
   script:
     - cd $PROJECT_DIR
-    # ⚠️ NE PAS incrémenter la version pour les OTA updates
-    # Le runtime version doit rester identique pour que les apps reçoivent les mises à jour
-    # La version ne doit changer que lors d'un nouveau build APK
-    
-    # Exporter les variables d'environnement depuis GitLab CI/CD
     - export EXPO_TOKEN="${EXPO_TOKEN}"
     - export GAMING_API_KEY="${GAMING_API_KEY}"
     - export GAMING_API_URL="${GAMING_API_URL:-https://mobile-hackathon.aubin-riout.fr}"
     - export SUPABASE_URL="${SUPABASE_URL}"
     - export SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY}"
     - npm install -g eas-cli
-    - eas update --branch production --message "CI/CD: $CI_COMMIT_MESSAGE" --non-interactive
-    
-    # Commit et push les changements si nécessaire (optionnel)
-    - |
-      if [ -n "$(git status --porcelain)" ]; then
-        git config --global user.email "ci@gitlab.com"
-        git config --global user.name "GitLab CI"
-        git add app.config.js package.json
-        git commit -m "chore: OTA update deployed [skip ci]"
-        git push https://oauth2:${CI_PUSH_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git HEAD:${CI_COMMIT_REF_NAME}
-      fi
+    - eas update --branch production --message "Auto update from CI/CD" --non-interactive
   only:
     - main
   environment: production
@@ -81,9 +66,7 @@ build_android:
     - run_tests
   script:
     - cd $PROJECT_DIR
-    # Auto-incrémenter la version UNIQUEMENT pour les nouveaux builds APK
     - node scripts/bump-version.js minor
-    # Exporter les variables d'environnement depuis GitLab CI/CD
     - export EXPO_TOKEN="${EXPO_TOKEN}"
     - export GAMING_API_KEY="${GAMING_API_KEY}"
     - export GAMING_API_URL="${GAMING_API_URL:-https://mobile-hackathon.aubin-riout.fr}"
@@ -93,15 +76,6 @@ build_android:
     - eas build --platform android --profile production --non-interactive --wait
     - eas build:list --limit=1 --json --non-interactive > build-info.json
     - cat build-info.json
-    
-    # Commit et push la nouvelle version
-    - |
-      git config --global user.email "ci@gitlab.com"
-      git config --global user.name "GitLab CI"
-      VERSION=$(grep -oP "version:\s*['\"]([^'\"]+)" app.config.js | head -1 | grep -oP "\d+\.\d+\.\d+")
-      git add app.config.js package.json
-      git commit -m "chore: bump version to $VERSION [skip ci]"
-      git push https://oauth2:${CI_PUSH_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git HEAD:${CI_COMMIT_REF_NAME}
   artifacts:
     paths:
       - $PROJECT_DIR/build-info.json
