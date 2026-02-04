@@ -156,6 +156,10 @@ class GamingAPI {
     this.token = token;
   }
 
+  setCurrentUser(user: User) {
+    this.currentUser = user;
+  }
+
   getCurrentUser(): User | null {
     return this.currentUser;
   }

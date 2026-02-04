@@ -47,6 +47,10 @@ export default function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
       await AsyncStorage.setItem(AUTH_TOKEN_KEY, response.access_token);
       await AsyncStorage.setItem(AUTH_USER_KEY, JSON.stringify(response.user));
       
+      // Important: Définir le token et l'utilisateur dans gamingAPI
+      // (gamingAPI.login() le fait déjà, mais on s'assure que c'est bien fait)
+      gamingAPI.setToken(response.access_token);
+      
       Alert.alert('Connexion réussie', `Bienvenue ${response.user.username}!`);
       onAuthSuccess();
     } catch (error) {

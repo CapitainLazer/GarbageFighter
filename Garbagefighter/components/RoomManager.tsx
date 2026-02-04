@@ -200,12 +200,17 @@ export default function RoomManager({ onGameStart }: RoomManagerProps) {
       // Verify room exists and is still active (heartbeat check)
       const { data: room, error: roomError } = await supabase
         .from('rooms')
-        .select('id, player2_id, last_heartbeat, created_at')
+        .select('id, player1_id, player2_id, last_heartbeat, created_at')
         .eq('id', joinRoomId.trim())
         .single();
 
       if (roomError || !room) {
         throw new Error('Room not found');
+      }
+
+      // Vérifier qu'il y a bien un player1 (empêche de rejoindre une room vide)
+      if (!room.player1_id) {
+        throw new Error('Room has no host player');
       }
 
       if (room.player2_id) {

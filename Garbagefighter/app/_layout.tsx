@@ -41,6 +41,15 @@ export default function RootLayout() {
           // Connexion détectée : essayer de se connecter à l'API (non-bloquant)
           gamingAPI.setToken(token);
           
+          // Restaurer l'utilisateur depuis le stockage local
+          try {
+            const user = JSON.parse(userJson);
+            gamingAPI.setCurrentUser(user);
+            console.log('✅ User session restored:', user.username);
+          } catch (parseError) {
+            console.warn('⚠️ Failed to parse user data:', parseError);
+          }
+          
           // Initialiser en arrière-plan sans bloquer l'app
           setTimeout(async () => {
             try {
