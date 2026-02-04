@@ -8,6 +8,54 @@ import { supabase } from '../supabase';
 // Mock supabase
 jest.mock('../supabase');
 
+// Helper to create chainable mock
+const createChainableMock = (finalResult: any) => {
+  let eqCalled = false;
+  
+  const mock: any = {
+    select: jest.fn(),
+    is: jest.fn(),
+    order: jest.fn(),
+    limit: jest.fn(),
+    update: jest.fn(),
+    eq: jest.fn(),
+    insert: jest.fn(),
+    delete: jest.fn(),
+    lt: jest.fn(),
+  };
+  
+  // Chain methods return this
+  mock.select.mockReturnValue(mock);
+  mock.order.mockReturnValue(mock);
+  mock.update.mockReturnValue(mock);
+  mock.delete.mockReturnValue(mock);
+  
+  // Track when eq() is called
+  mock.eq.mockImplementation(() => {
+    eqCalled = true;
+    return mock;
+  });
+  
+  // is() behavior depends on context:
+  // - After select(): return this for chaining
+  // - After eq() in update chain: resolve with result
+  mock.is.mockImplementation(() => {
+    // If eq was called, this is the final is() in update chain
+    if (eqCalled && finalResult.isResolves) {
+      return Promise.resolve(finalResult.isResolves);
+    }
+    // Otherwise, continue chaining
+    return mock;
+  });
+  
+  // Set final results
+  mock.limit.mockResolvedValue(finalResult.limit || { data: null, error: null });
+  mock.insert.mockResolvedValue(finalResult.insert || { error: null });
+  mock.lt.mockResolvedValue(finalResult.lt || { error: null });
+  
+  return mock;
+};
+
 describe('matchmaking utils', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -15,23 +63,14 @@ describe('matchmaking utils', () => {
 
   describe('findMatch', () => {
     it('should join existing room when available', async () => {
-      const mockRoom = { id: 'room-123' };
+      const mockRoom = { id: 'room-123', created_at: new Date().toISOString(), last_heartbeat: new Date().toISOString() };
       
-      // Mock select query to return available room
       const mockSupabase = supabase as jest.Mocked<typeof supabase>;
-      mockSupabase.from = jest.fn().mockReturnValue({
-        select: jest.fn().mockReturnThis(),
-        is: jest.fn().mockReturnThis(),
-        order: jest.fn().mockReturnThis(),
-        limit: jest.fn().mockResolvedValue({
-          data: [mockRoom],
-          error: null,
-        }),
-        update: jest.fn().mockReturnThis(),
-        eq: jest.fn().mockResolvedValue({
-          error: null,
-        }),
-      });
+      (mockSupabase.from as jest.Mock).mockImplementation(() => createChainableMock({
+        limit: { data: [mockRoom], error: null },
+        isResolves: { error: null },
+        lt: { error: null },
+      }));
 
       const result = await findMatch();
 
@@ -42,20 +81,12 @@ describe('matchmaking utils', () => {
     });
 
     it('should create new room when no rooms available', async () => {
-      // Mock select query to return no rooms
       const mockSupabase = supabase as jest.Mocked<typeof supabase>;
-      mockSupabase.from = jest.fn().mockReturnValue({
-        select: jest.fn().mockReturnThis(),
-        is: jest.fn().mockReturnThis(),
-        order: jest.fn().mockReturnThis(),
-        limit: jest.fn().mockResolvedValue({
-          data: [],
-          error: null,
-        }),
-        insert: jest.fn().mockResolvedValue({
-          error: null,
-        }),
-      });
+      (mockSupabase.from as jest.Mock).mockImplementation(() => createChainableMock({
+        limit: { data: [], error: null },
+        insert: { error: null },
+        lt: { error: null },
+      }));
 
       const result = await findMatch();
 
@@ -67,72 +98,45 @@ describe('matchmaking utils', () => {
 
     it('should throw error when select query fails', async () => {
       const mockSupabase = supabase as jest.Mocked<typeof supabase>;
-      mockSupabase.from = jest.fn().mockReturnValue({
-        select: jest.fn().mockReturnThis(),
-        is: jest.fn().mockReturnThis(),
-        order: jest.fn().mockReturnThis(),
-        limit: jest.fn().mockResolvedValue({
-          data: null,
-          error: { message: 'Database error' },
-        }),
-      });
+      (mockSupabase.from as jest.Mock).mockImplementation(() => createChainableMock({
+        limit: { data: null, error: { message: 'Database error' } },
+        lt: { error: null },
+      }));
 
       await expect(findMatch()).rejects.toThrow('Failed to query rooms');
     });
 
     it('should throw error when update fails', async () => {
-      const mockRoom = { id: 'room-123' };
+      const mockRoom = { id: 'room-123', created_at: new Date().toISOString(), last_heartbeat: new Date().toISOString() };
       
       const mockSupabase = supabase as jest.Mocked<typeof supabase>;
-      mockSupabase.from = jest.fn().mockReturnValue({
-        select: jest.fn().mockReturnThis(),
-        is: jest.fn().mockReturnThis(),
-        order: jest.fn().mockReturnThis(),
-        limit: jest.fn().mockResolvedValue({
-          data: [mockRoom],
-          error: null,
-        }),
-        update: jest.fn().mockReturnThis(),
-        eq: jest.fn().mockResolvedValue({
-          error: { message: 'Update failed' },
-        }),
-      });
+      (mockSupabase.from as jest.Mock).mockImplementation(() => createChainableMock({
+        limit: { data: [mockRoom], error: null },
+        isResolves: { error: { message: 'Update failed' } },
+        lt: { error: null },
+      }));
 
       await expect(findMatch()).rejects.toThrow('Failed to join room');
     });
 
     it('should throw error when insert fails', async () => {
       const mockSupabase = supabase as jest.Mocked<typeof supabase>;
-      mockSupabase.from = jest.fn().mockReturnValue({
-        select: jest.fn().mockReturnThis(),
-        is: jest.fn().mockReturnThis(),
-        order: jest.fn().mockReturnThis(),
-        limit: jest.fn().mockResolvedValue({
-          data: [],
-          error: null,
-        }),
-        insert: jest.fn().mockResolvedValue({
-          error: { message: 'Insert failed' },
-        }),
-      });
+      (mockSupabase.from as jest.Mock).mockImplementation(() => createChainableMock({
+        limit: { data: [], error: null },
+        insert: { error: { message: 'Insert failed' } },
+        lt: { error: null },
+      }));
 
       await expect(findMatch()).rejects.toThrow('Failed to create room');
     });
 
     it('should generate unique player IDs', async () => {
       const mockSupabase = supabase as jest.Mocked<typeof supabase>;
-      mockSupabase.from = jest.fn().mockReturnValue({
-        select: jest.fn().mockReturnThis(),
-        is: jest.fn().mockReturnThis(),
-        order: jest.fn().mockReturnThis(),
-        limit: jest.fn().mockResolvedValue({
-          data: [],
-          error: null,
-        }),
-        insert: jest.fn().mockResolvedValue({
-          error: null,
-        }),
-      });
+      (mockSupabase.from as jest.Mock).mockImplementation(() => createChainableMock({
+        limit: { data: [], error: null },
+        insert: { error: null },
+        lt: { error: null },
+      }));
 
       const result1 = await findMatch();
       const result2 = await findMatch();

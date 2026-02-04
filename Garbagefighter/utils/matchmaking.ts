@@ -138,11 +138,12 @@ export const findMatch = async (): Promise<MatchResult> => {
           .eq('id', room.id)
           .is('player2_id', null); // Ensure room is still available
 
-      if (updateError) {
-        throw new Error(`Failed to join room: ${updateError.message}`);
-      }
+        if (updateError) {
+          throw new Error(`Failed to join room: ${updateError.message}`);
+        }
 
-      return { roomId: room.id, playerId, username: username || undefined };
+        return { roomId: room.id, playerId, username: username || undefined };
+      }
     }
 
     // Step 3: No room available, create new room with player1_id (hosting as player1)
