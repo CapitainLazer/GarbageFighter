@@ -29,8 +29,8 @@ export function useUpdateChecker() {
     try {
       const update = await Updates.checkForUpdateAsync();
 
-      if (update.isAvailable) {, showModal: true
-        setUpdateInfo({ available: true, isDownloading: false });
+      if (update.isAvailable) {
+        setUpdateInfo({ available: true, isDownloading: false, showModal: true });
         showUpdateAlert();
       }
     } catch (error) {
