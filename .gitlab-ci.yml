@@ -27,7 +27,6 @@ install_dependencies:
     expire_in: 1 hour
   only:
     - main
-    - cicd
 
 # 2. Tests automatiques
 run_tests:
@@ -37,9 +36,6 @@ run_tests:
   script:
     - cd $PROJECT_DIR
     - npm test -- --watchAll=false
-  only:
-    - main
-    - cicd
 
 # 3. Mise à jour automatique (OTA Update)
 deploy_ota_update:
