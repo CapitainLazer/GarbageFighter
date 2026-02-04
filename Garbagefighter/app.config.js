@@ -27,7 +27,7 @@ export default {
     },
     android: {
       package: "com.garbagefighter.app",
-      versionCode: 2,
+      versionCode: 3,
       adaptiveIcon: {
         foregroundImage: "./assets/images/android-icon-foreground.png",
         backgroundColor: "#1a1a2e",
