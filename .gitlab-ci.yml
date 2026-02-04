@@ -95,14 +95,14 @@ create_release:
     - cd $PROJECT_DIR
     - |
       # Récupérer l'URL de l'APK depuis les infos du build
-      APK_URL=$(cat build-info.json | grep -oP '"url":"https://[^"]*\.apk"' | cut -d'"' -f4)
+      APK_URL=$(cat build-info.json | grep -o '"url":"https://[^"]*\.apk"' | cut -d'"' -f4)
       echo "APK URL: $APK_URL"
       
       # Télécharger l'APK
       wget -q "$APK_URL" -O garbagefighter.apk
       
       # Extraire la version depuis app.config.js
-      VERSION=$(grep -oP "version:\s*['\"]([^'\"]+)" app.config.js | cut -d"'" -f2)
+      VERSION=$(grep "version:" app.config.js | head -1 | sed 's/.*version: *["\x27]\([^"\x27]*\).*/\1/')
       echo "Version: $VERSION"
   release:
     tag_name: "v$VERSION-build$CI_PIPELINE_ID"
