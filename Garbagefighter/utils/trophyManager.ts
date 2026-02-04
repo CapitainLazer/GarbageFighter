@@ -150,28 +150,37 @@ export class TrophyManager {
       }
 
       // Mettre à jour ou créer le trophée utilisateur
-      try {
-        if (userTrophy) {
-          // Mettre à jour la progression
-          if (progress > userTrophy.progress) {
-            const updated = await gamingAPI.updateTrophyProgress(userTrophy.id, progress);
-            this.userTrophies.set(trophy.id, updated);
+      // UNIQUEMENT si l'utilisateur est connecté
+      const currentUser = gamingAPI.getCurrentUser();
+      if (currentUser) {
+        try {
+          if (userTrophy) {
+            // Mettre à jour la progression
+            if (progress > userTrophy.progress) {
+              const updated = await gamingAPI.updateTrophyProgress(userTrophy.id, progress);
+              this.userTrophies.set(trophy.id, updated);
+              
+              if (progress === 100 && !userTrophy.unlocked_at) {
+                newlyUnlocked.push(trophy);
+              }
+            }
+          } else if (progress > 0) {
+            // Créer le trophée utilisateur
+            const created = await gamingAPI.unlockTrophy(trophy.id, progress);
+            this.userTrophies.set(trophy.id, created);
             
-            if (progress === 100 && !userTrophy.unlocked_at) {
+            if (progress === 100) {
               newlyUnlocked.push(trophy);
             }
           }
-        } else if (progress > 0) {
-          // Créer le trophée utilisateur
-          const created = await gamingAPI.unlockTrophy(trophy.id, progress);
-          this.userTrophies.set(trophy.id, created);
-          
-          if (progress === 100) {
-            newlyUnlocked.push(trophy);
-          }
+        } catch (error) {
+          console.error('Error updating trophy:', error);
         }
-      } catch (error) {
-        console.error('Error updating trophy:', error);
+      } else {
+        // Mode hors ligne : marquer le trophée comme débloqué localement
+        if (progress === 100) {
+          newlyUnlocked.push(trophy);
+        }
       }
     }
 
