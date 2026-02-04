@@ -31,7 +31,6 @@ export function useUpdateChecker() {
 
       if (update.isAvailable) {
         setUpdateInfo({ available: true, isDownloading: false, showModal: true });
-        showUpdateAlert();
       }
     } catch (error) {
       console.log('[Update] Erreur vérification:', error);
@@ -67,26 +66,6 @@ export function useUpdateChecker() {
 
   const dismissModal = () => {
     setUpdateInfo(prev => ({ ...prev, showModal: false }));
-  };⚠️ Il est recommandé de télécharger la mise à jour pour profiter des dernières corrections et améliorations.',
-      [
-        {
-          text: 'Plus tard',
-          style: 'cancel',
-          onPress: dismissModal,
-        },
-        {
-          text: '⬇️ Télécharger maintenant',
-          onPress: downloadAndApplyUpdate,
-          style: 'default',
-        },
-      ],
-      { cancelable: false } {
-          text: 'Télécharger',
-          onPress: downloadAndApplyUpdate,
-          style: 'default',
-        },
-      ]
-    );
   };
 
   useEffect(() => {
@@ -96,8 +75,6 @@ export function useUpdateChecker() {
     return () => {
       clearTimeout(timeout);
       clearInterval(interval);
-    dismissModal,
-    downloadAndApplyUpdate,
     };
   }, []);
 
@@ -105,5 +82,7 @@ export function useUpdateChecker() {
     updateInfo,
     checking,
     checkForUpdate,
+    dismissModal,
+    downloadAndApplyUpdate,
   };
 }
