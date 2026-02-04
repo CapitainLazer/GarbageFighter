@@ -7,12 +7,14 @@ const CHECK_INTERVAL = 300000; // 5 minutes
 interface UpdateInfo {
   available: boolean;
   isDownloading: boolean;
+  showModal: boolean;
 }
 
 export function useUpdateChecker() {
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo>({
     available: false,
     isDownloading: false,
+    showModal: false,
   });
   const [checking, setChecking] = useState(false);
 
@@ -27,7 +29,7 @@ export function useUpdateChecker() {
     try {
       const update = await Updates.checkForUpdateAsync();
 
-      if (update.isAvailable) {
+      if (update.isAvailable) {, showModal: true
         setUpdateInfo({ available: true, isDownloading: false });
         showUpdateAlert();
       }
@@ -39,7 +41,7 @@ export function useUpdateChecker() {
   };
 
   const downloadAndApplyUpdate = async () => {
-    setUpdateInfo({ available: true, isDownloading: true });
+    setUpdateInfo({ available: true, isDownloading: true, showModal: false });
 
     try {
       await Updates.fetchUpdateAsync();
@@ -54,24 +56,31 @@ export function useUpdateChecker() {
               await Updates.reloadAsync();
             },
           },
-        ]
+        ],
+        { cancelable: false }
       );
     } catch (error) {
       Alert.alert('Erreur', 'Impossible de télécharger la mise à jour');
-      setUpdateInfo({ available: false, isDownloading: false });
+      setUpdateInfo({ available: false, isDownloading: false, showModal: false });
     }
   };
 
-  const showUpdateAlert = () => {
-    Alert.alert(
-      '🎮 Mise à jour disponible !',
-      'Une nouvelle version de Garbage Fighter est disponible.\n\nVoulez-vous la télécharger maintenant ?',
+  const dismissModal = () => {
+    setUpdateInfo(prev => ({ ...prev, showModal: false }));
+  };⚠️ Il est recommandé de télécharger la mise à jour pour profiter des dernières corrections et améliorations.',
       [
         {
           text: 'Plus tard',
           style: 'cancel',
+          onPress: dismissModal,
         },
         {
+          text: '⬇️ Télécharger maintenant',
+          onPress: downloadAndApplyUpdate,
+          style: 'default',
+        },
+      ],
+      { cancelable: false } {
           text: 'Télécharger',
           onPress: downloadAndApplyUpdate,
           style: 'default',
@@ -87,6 +96,8 @@ export function useUpdateChecker() {
     return () => {
       clearTimeout(timeout);
       clearInterval(interval);
+    dismissModal,
+    downloadAndApplyUpdate,
     };
   }, []);
 

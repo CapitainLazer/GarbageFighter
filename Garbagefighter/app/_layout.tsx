@@ -11,6 +11,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useUpdateChecker } from '@/hooks/useUpdateChecker';
 import { gamingAPI } from '@/utils/gamingApi';
 import { trophyManager } from '@/utils/trophyManager';
+import UpdateModal from '@/components/UpdateModal';
 
 const AUTH_TOKEN_KEY = '@garbagefighter:auth_token';
 const AUTH_USER_KEY = '@garbagefighter:user';
@@ -28,7 +29,7 @@ export default function RootLayout() {
   // Skip loading a custom font here to avoid a bundling failure when the asset is missing
   const loaded = true;
 
-  const { checking, updateInfo } = useUpdateChecker();
+  const { checking, updateInfo, dismissModal, downloadAndApplyUpdate } = useUpdateChecker();
 
   useEffect(() => {
     // Mode OFFLINE-FIRST : Vérifier l'auth en arrière-plan (non-bloquant)
@@ -98,6 +99,14 @@ export default function RootLayout() {
         <Stack.Screen name="+not-found" options={{ headerShown: false }} />
       </Stack>
       <StatusBar style="auto" />
+      
+      {/* Update Modal */}
+      <UpdateModal
+        visible={updateInfo.showModal}
+        isDownloading={updateInfo.isDownloading}
+        onUpdate={downloadAndApplyUpdate}
+        onDismiss={dismissModal}
+      />
     </ThemeProvider>
   );
 }
