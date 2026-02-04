@@ -55,7 +55,19 @@ export default function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
       onAuthSuccess();
     } catch (error) {
       console.error('Login error:', error);
-      Alert.alert('Erreur de connexion', error instanceof Error ? error.message : 'Erreur inconnue');
+      
+      // Extraire le message d'erreur de manière robuste
+      let errorMessage = 'Erreur inconnue';
+      if (error instanceof Error) {
+        errorMessage = error.message;
+      } else if (typeof error === 'string') {
+        errorMessage = error;
+      } else if (error && typeof error === 'object') {
+        // Essayer d'extraire le message de différentes propriétés courantes
+        errorMessage = (error as any).message || (error as any).detail || JSON.stringify(error);
+      }
+      
+      Alert.alert('Erreur de connexion', errorMessage);
     } finally {
       setLoading(false);
     }
@@ -93,7 +105,18 @@ export default function AuthScreen({ onAuthSuccess }: AuthScreenProps) {
       setConfirmPassword('');
     } catch (error) {
       console.error('Register error:', error);
-      Alert.alert('Erreur d\'inscription', error instanceof Error ? error.message : 'Erreur inconnue');
+      
+      // Extraire le message d'erreur de manière robuste
+      let errorMessage = 'Erreur inconnue';
+      if (error instanceof Error) {
+        errorMessage = error.message;
+      } else if (typeof error === 'string') {
+        errorMessage = error;
+      } else if (error && typeof error === 'object') {
+        errorMessage = (error as any).message || (error as any).detail || JSON.stringify(error);
+      }
+      
+      Alert.alert('Erreur d\'inscription', errorMessage);
     } finally {
       setLoading(false);
     }
