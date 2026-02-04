@@ -28,6 +28,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
 import { loadStats, subscribe } from '../../utils/playerStats';
 
@@ -376,7 +377,7 @@ export default function HomeScreen() {
 
         {/* Footer */}
         <Animated.View style={[styles.footer, { opacity: fadeAnim }]}>
-          <Text style={styles.versionText}>v1.0.0</Text>
+          <Text style={styles.versionText}>v{Constants.expoConfig?.version || '1.0.0'}</Text>
           <Pressable
             style={styles.settingsButton}
             onPress={() => Alert.alert('Settings', 'Settings menu coming soon!')}
